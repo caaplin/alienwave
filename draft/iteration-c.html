@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notifi — Iteration C (Variation 1 · "No tasks for today :)" Empty States)</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F4F4F4;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      min-height: 100vh;
+      padding: 24px 20px 64px;
+      line-height: 1.45;
+    }
+
+    .page-header {
+      max-width: 1100px;
+      margin: 0 auto 28px;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .page-header p {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-top: 3px;
+    }
+
+    .jump-nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .jump-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 2px solid var(--fg);
+      padding: 6px 11px;
+    }
+
+    .jump-nav a:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .feed {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 38px;
+    }
+
+    .var-row {
+      display: grid;
+      grid-template-columns: 368px 1fr;
+      gap: 30px;
+      align-items: center;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 24px;
+    }
+
+    @media (max-width: 880px) {
+      .var-row { grid-template-columns: 1fr; }
+      .phone-wrap { display: flex; justify-content: center; }
+    }
+
+    /* ================= PHONE SHELL (ZERO SHADOWS) ================= */
+    .phone-frame {
+      width: 356px;
+      max-width: 100%;
+      height: 650px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      flex: 1;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phone-screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .status-bar {
+      height: 26px;
+      padding: 0 10px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    /* Simulated Heads-Up Notification Toast */
+    .notif-toast {
+      position: absolute;
+      top: 30px;
+      left: 8px;
+      right: 8px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 3px solid var(--s-fg);
+      padding: 10px 11px;
+      z-index: 40;
+      transform: translateY(-150%);
+      transition: transform 0.16s linear;
+      pointer-events: none;
+    }
+
+    .notif-toast.show {
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .notif-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--s-fg);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .notif-ttl {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .notif-msg {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      margin-top: 3px;
+    }
+
+    .notif-btns {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .notif-btns button {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      border: 2px solid var(--s-fg);
+      cursor: pointer;
+    }
+
+    /* Variation 1 Top Bar */
+    .app-bar {
+      padding: 12px 14px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-bottom: 3px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .app-title {
+      font-family: var(--font-mono);
+      font-size: 1.18rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .app-sub {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .passive-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      padding: 3px 7px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    /* Full-Height Cue List */
+    .body-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 12px 136px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .cue-card {
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      padding: 11px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cue-card.done {
+      border-style: dashed;
+    }
+
+    .cue-card.done .cue-txt {
+      text-decoration: line-through;
+    }
+
+    .chk {
+      width: 22px;
+      height: 22px;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 900;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cue-card.done .chk {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .cue-txt {
+      flex: 1;
+      font-size: 0.9rem;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .del-btn {
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+
+    .del-btn:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* 3 Empty-State Variations for "No tasks for today :)" (No Dotted Box) */
+    .empty-centered {
+      margin: auto;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--s-fg);
+      padding: 12px;
+    }
+
+    .empty-top-line {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--s-fg);
+      padding: 6px 2px 10px;
+      border-bottom: 2px solid var(--s-fg);
+    }
+
+    .empty-stamp {
+      margin: auto;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 900;
+      padding: 10px 14px;
+      text-align: center;
+    }
+
+    /* Stacked Right-Bottom Action Column: '$' directly above '+' (52x52) */
+    .fab-stack {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 15;
+    }
+
+    .fab-square {
+      width: 52px;
+      height: 52px;
+      border: 3px solid var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 1.7rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .fab-dollar {
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .fab-plus {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .fab-square:active {
+      opacity: 0.72;
+    }
+
+    /* Quick 1-Line Add Sheet & Bottom-Sheet Config List */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      z-index: 25;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .add-sheet,
+    .cfg-sheet {
+      width: 100%;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-top: 4px solid var(--s-fg);
+      padding: 14px;
+    }
+
+    .add-sheet {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .add-sheet strong {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      text-transform: uppercase;
+    }
+
+    .add-sheet input {
+      width: 100%;
+      padding: 10px;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+    }
+
+    .sheet-btns {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .sheet-btns button {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+
+    .cfg-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 3px solid var(--s-fg);
+      padding-bottom: 8px;
+      margin-bottom: 4px;
+    }
+
+    .cfg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 0;
+      border-bottom: 2px solid var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .cfg-row:last-child { border-bottom: none; }
+
+    .cfg-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+
+    .cfg-btn {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    .cfg-btn.active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* ================= RIGHT-SIDE NOTES ================= */
+    .notes-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .var-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .var-tag {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 4px 10px;
+    }
+
+    .demo-toggle-btn {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--bg);
+      color: var(--fg);
+      border: 2px solid var(--fg);
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+
+    .demo-toggle-btn:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .var-title {
+      font-family: var(--font-mono);
+      font-size: 1.2rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .var-desc {
+      font-size: 0.9rem;
+    }
+
+    .note-box {
+      border: 2px solid var(--fg);
+      padding: 10px 13px;
+      font-size: 0.87rem;
+    }
+
+    .note-box h4 {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--fg);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .note-box ul {
+      padding-left: 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      border: 1px solid var(--fg);
+      padding: 0 4px;
+      font-size: 0.85em;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div>
+      <h1>Notifi — Variation 1 · "No tasks for today :)" (3 Variations)</h1>
+      <p>Brutalist B&amp;W · Bottom-sheet $ config above + · No dotted box · Zero shadows</p>
+    </div>
+    <nav class="jump-nav" aria-label="Jump to empty-state variation">
+      <a href="#e1">1 · Centered Text</a>
+      <a href="#e2">2 · Top-Left Line</a>
+      <a href="#e3">3 · Inverted Stamp</a>
+    </nav>
+  </header>
+
+  <main class="feed" id="feed"></main>
+
+  <script>
+    (function () {
+      const variations = [
+        {
+          id: "e1",
+          tag: "Variation 1A // Quiet Center",
+          title: "Centered Plain Text",
+          desc: "Clean, unbordered \"No tasks for today :)\" centered in open white space—friendly, calm, and completely free of placeholder chrome.",
+          emptyClass: "empty-centered",
+          assumed: [
+            "Seeing an empty screen shouldn't feel like an error or an ugly dashed wireframe.",
+            "Centered text creates breathing room and draws your eye naturally when the day is clear."
+          ],
+          added: [
+            "Plain centered \"No tasks for today :)\" message when 0 tasks exist."
+          ],
+          removed: [
+            "Dotted LIST EMPTY box, plus Variation 1's already-removed bottom bar, INV, Test Ping, and Next Ping."
+          ]
+        },
+        {
+          id: "e2",
+          tag: "Variation 1B // Top Anchor",
+          title: "Top-Left Cue Line",
+          desc: "Places \"No tasks for today :)\" right at the top where your first task will appear, underlined by a sharp 2px solid rule.",
+          emptyClass: "empty-top-line",
+          assumed: [
+            "Your eyes always look at the top of the list first; anchoring the empty message there avoids scanning the whole screen.",
+            "A single solid horizontal rule keeps the Brutalist structure without boxing anything in."
+          ],
+          added: [
+            "Top-left \"No tasks for today :)\" row with a single 2px bottom border."
+          ],
+          removed: [
+            "Dotted LIST EMPTY box and center-screen placeholder clutter."
+          ]
+        },
+        {
+          id: "e3",
+          tag: "Variation 1C // Solid Stamp",
+          title: "Inverted Monospace Stamp",
+          desc: "Displays \"No tasks for today :)\" as a tight, solid inverted block—unmistakably intentional, sharp-edged, and readable at a glance.",
+          emptyClass: "empty-stamp",
+          assumed: [
+            "In a strict Brutalist B&W app, a solid inverted status stamp communicates \"all clear\" faster than plain text.",
+            "Compact padding keeps it playful without feeling like a dashed alert box."
+          ],
+          added: [
+            "Compact solid black/white inverted \"No tasks for today :)\" stamp centered in the canvas."
+          ],
+          removed: [
+            "Dotted LIST EMPTY box and verbose uppercase instructions."
+          ]
+        }
+      ];
+
+      const sampleTasks = [
+        { id: 1, text: "Take afternoon medication", done: false },
+        { id: 2, text: "Check front door lock", done: false },
+        { id: 3, text: "Reply to landlord SMS", done: true }
+      ];
+
+      const feed = document.getElementById("feed");
+
+      function fmt(m) {
+        return m >= 60 && m % 60 === 0 ? (m / 60) + "H" : m + "M";
+      }
+
+      variations.forEach((v) => {
+        const state = {
+          inverted: false,
+          enabled: true,
+          interval: 30,
+          snoozedNote: "",
+          nextId: 10,
+          tasks: [] // Start empty so "No tasks for today :)" is visible immediately
+        };
+
+        const row = document.createElement("article");
+        row.className = "var-row";
+        row.id = v.id;
+
+        const phoneWrap = document.createElement("div");
+        phoneWrap.className = "phone-wrap";
+
+        const frame = document.createElement("div");
+        frame.className = "phone-frame";
+
+        const screen = document.createElement("div");
+        screen.className = "phone-screen";
+
+        screen.innerHTML = `
+          <div class="status-bar">
+            <span>14:40</span>
+            <span>BELL · 84%</span>
+          </div>
+
+          <div class="notif-toast" role="status">
+            <div class="notif-top">
+              <span>NOTIFI // NOW</span>
+              <span data-role="nTag">EVERY 30M</span>
+            </div>
+            <div class="notif-ttl" data-role="nTtl"></div>
+            <div class="notif-msg" data-role="nMsg"></div>
+            <div class="notif-btns" data-role="nBtns"></div>
+          </div>
+
+          <header class="app-bar">
+            <div>
+              <div class="app-title">NOTIFI</div>
+              <div class="app-sub" data-role="appSub">0 ACTIVE CUES</div>
+            </div>
+            <span class="passive-tag" data-role="passiveTag">30M</span>
+          </header>
+
+          <div class="body-area" data-role="bodyArea"></div>
+
+          <div class="fab-stack">
+            <button class="fab-square fab-dollar" data-role="dollarBtn" type="button" aria-label="Open config">$</button>
+            <button class="fab-square fab-plus" data-role="plusBtn" type="button" aria-label="Add cue">+</button>
+          </div>
+
+          <!-- Quick Add Modal -->
+          <div class="modal-backdrop" data-role="addModal">
+            <form class="add-sheet" data-role="addForm">
+              <strong>ADD 1-LINE MEMORY CUE</strong>
+              <input type="text" placeholder="E.G. TURN OFF STOVE" maxlength="60" required />
+              <div class="sheet-btns">
+                <button type="button" data-role="addCancel" style="background:var(--s-bg);color:var(--s-fg);">CANCEL</button>
+                <button type="submit" style="background:var(--s-inv-bg);color:var(--s-inv-fg);">SAVE</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Variation 1 Bottom-Sheet Config -->
+          <div class="modal-backdrop" data-role="cfgSheetWrap">
+            <div class="cfg-sheet" data-role="cfgMountSheet"></div>
+          </div>
+        `;
+
+        frame.appendChild(screen);
+        phoneWrap.appendChild(frame);
+        row.appendChild(phoneWrap);
+
+        // Right-Side Notes + Demo Helper Toggle
+        const notes = document.createElement("div");
+        notes.className = "notes-col";
+        notes.innerHTML = `
+          <div class="var-head-row">
+            <span class="var-tag">${v.tag}</span>
+            <button type="button" class="demo-toggle-btn" data-role="seedBtn">Preview With Tasks</button>
+          </div>
+          <h2 class="var-title">${v.title}</h2>
+          <p class="var-desc">${v.desc}</p>
+          <div class="note-box">
+            <h4>Assumed</h4>
+            <ul>${v.assumed.map(x => `<li>${x}</li>`).join("")}</ul>
+          </div>
+          <div class="note-box">
+            <h4>Added</h4>
+            <ul>${v.added.map(x => `<li>${x}</li>`).join("")}</ul>
+          </div>
+          <div class="note-box">
+            <h4>Removed (Notifications Kept in $)</h4>
+            <ul>${v.removed.map(x => `<li>${x}</li>`).join("")}</ul>
+          </div>
+        `;
+        row.appendChild(notes);
+        feed.appendChild(row);
+
+        const q = (r) => screen.querySelector(`[data-role="${r}"]`);
+        const appSub = q("appSub");
+        const passiveTag = q("passiveTag");
+        const bodyArea = q("bodyArea");
+        const dollarBtn = q("dollarBtn");
+        const plusBtn = q("plusBtn");
+        const seedBtn = notes.querySelector('[data-role="seedBtn"]');
+
+        const notifToast = q("nTag").closest(".notif-toast");
+        const nTag = q("nTag");
+        const nTtl = q("nTtl");
+        const nMsg = q("nMsg");
+        const nBtns = q("nBtns");
+
+        const addModal = q("addModal");
+        const addForm = q("addForm");
+        const addInput = addForm.querySelector("input");
+        const addCancel = q("addCancel");
+
+        const cfgSheetWrap = q("cfgSheetWrap");
+        const cfgMountSheet = q("cfgMountSheet");
+
+        let toastTimer = null;
+
+        function closeConfig() {
+          cfgSheetWrap.classList.remove("open");
+        }
+
+        function showToast(msgOverride) {
+          const pending = state.tasks.filter(t => !t.done);
+          nTag.textContent = "EVERY " + fmt(state.interval);
+          nBtns.innerHTML = "";
+
+          if (!state.enabled) {
+            nTtl.textContent = "NOTIFICATIONS OFF";
+            nMsg.textContent = "OPEN $ TO TURN REMINDERS BACK ON.";
+          } else if (pending.length === 0) {
+            nTtl.textContent = "NO TASKS FOR TODAY :)";
+            nMsg.textContent = "AUTO-PAUSED UNTIL NEXT CUE.";
+          } else {
+            nTtl.textContent = pending.length === 1
+              ? "REMEMBER: " + pending[0].text
+              : `CHECK ${pending.length} CUES // ${pending[0].text}`;
+            nMsg.textContent = msgOverride || `REPEATS EVERY ${fmt(state.interval)} UNTIL CHECKED.`;
+
+            const doneBtn = document.createElement("button");
+            doneBtn.textContent = "MARK DONE";
+            doneBtn.style.background = "var(--s-inv-bg)";
+            doneBtn.style.color = "var(--s-inv-fg)";
+            doneBtn.onclick = () => {
+              pending[0].done = true;
+              state.snoozedNote = "";
+              notifToast.classList.remove("show");
+              render();
+            };
+            nBtns.appendChild(doneBtn);
+
+            const snzBtn = document.createElement("button");
+            snzBtn.textContent = "SNOOZE +10M";
+            snzBtn.style.background = "var(--s-bg)";
+            snzBtn.style.color = "var(--s-fg)";
+            snzBtn.onclick = () => {
+              state.snoozedNote = "+10M";
+              nMsg.textContent = "SNOOZED FOR 10M.";
+              render();
+              setTimeout(() => notifToast.classList.remove("show"), 900);
+            };
+            nBtns.appendChild(snzBtn);
+          }
+
+          const disBtn = document.createElement("button");
+          disBtn.textContent = "DISMISS";
+          disBtn.style.background = "var(--s-bg)";
+          disBtn.style.color = "var(--s-fg)";
+          disBtn.onclick = () => notifToast.classList.remove("show");
+          nBtns.appendChild(disBtn);
+
+          notifToast.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => notifToast.classList.remove("show"), 4200);
+        }
+
+        function renderConfig() {
+          const iv = fmt(state.interval);
+          cfgMountSheet.innerHTML = `
+            <div class="cfg-head">
+              <span>$ CONFIG</span>
+              <button type="button" class="cfg-btn" data-act="close">X</button>
+            </div>
+            <div class="cfg-row">
+              <span>EVERY</span>
+              <div class="cfg-btns">
+                ${[10, 30, 60].map(m => `<button type="button" class="cfg-btn ${state.interval === m ? "active" : ""}" data-iv="${m}">${fmt(m)}</button>`).join("")}
+              </div>
+            </div>
+            <div class="cfg-row">
+              <span>NOTIFY</span>
+              <button type="button" class="cfg-btn ${state.enabled ? "active" : ""}" data-act="toggle">${state.enabled ? "ON" : "OFF"}</button>
+            </div>
+            <div class="cfg-row">
+              <span>SNOOZE</span>
+              <div class="cfg-btns">
+                <button type="button" class="cfg-btn ${state.snoozedNote === "+10M" ? "active" : ""}" data-snz="10">+10M</button>
+                <button type="button" class="cfg-btn ${state.snoozedNote === "+30M" ? "active" : ""}" data-snz="30">+30M</button>
+              </div>
+            </div>
+            <div class="cfg-row">
+              <span>INVERT</span>
+              <button type="button" class="cfg-btn ${state.inverted ? "active" : ""}" data-act="invert">${state.inverted ? "B/W" : "W/B"}</button>
+            </div>
+            <div class="cfg-row">
+              <span>PING</span>
+              <button type="button" class="cfg-btn" data-act="ping">TEST (${iv})</button>
+            </div>
+          `;
+
+          cfgMountSheet.querySelector('[data-act="close"]').onclick = closeConfig;
+
+          cfgMountSheet.querySelectorAll("[data-iv]").forEach(b => {
+            b.onclick = () => {
+              state.interval = Number(b.dataset.iv);
+              state.snoozedNote = "";
+              render();
+              renderConfig();
+            };
+          });
+
+          cfgMountSheet.querySelector('[data-act="toggle"]').onclick = () => {
+            state.enabled = !state.enabled;
+            render();
+            renderConfig();
+          };
+
+          cfgMountSheet.querySelectorAll("[data-snz]").forEach(b => {
+            b.onclick = () => {
+              const sn = b.dataset.snz;
+              state.snoozedNote = `+${sn}M`;
+              closeConfig();
+              render();
+              showToast(`SNOOZED +${sn}M.`);
+            };
+          });
+
+          cfgMountSheet.querySelector('[data-act="invert"]').onclick = () => {
+            state.inverted = !state.inverted;
+            screen.classList.toggle("inverted", state.inverted);
+            renderConfig();
+          };
+
+          cfgMountSheet.querySelector('[data-act="ping"]').onclick = () => {
+            closeConfig();
+            showToast();
+          };
+        }
+
+        function render() {
+          const pending = state.tasks.filter(t => !t.done);
+          const iv = fmt(state.interval);
+
+          appSub.textContent = pending.length === 1 ? "1 ACTIVE CUE" : `${pending.length} ACTIVE CUES`;
+          passiveTag.textContent = !state.enabled
+            ? "OFF"
+            : (state.snoozedNote ? `SNZ ${state.snoozedNote}` : iv);
+
+          seedBtn.textContent = state.tasks.length === 0 ? "Preview With Tasks" : "Clear To Empty";
+
+          bodyArea.innerHTML = "";
+          if (state.tasks.length === 0) {
+            const emp = document.createElement("div");
+            emp.className = v.emptyClass;
+            emp.textContent = "No tasks for today :)";
+            bodyArea.appendChild(emp);
+            return;
+          }
+
+          state.tasks.forEach(t => {
+            const card = document.createElement("div");
+            card.className = "cue-card" + (t.done ? " done" : "");
+
+            const chk = document.createElement("button");
+            chk.type = "button";
+            chk.className = "chk";
+            chk.textContent = t.done ? "X" : "";
+            chk.onclick = () => {
+              t.done = !t.done;
+              state.snoozedNote = "";
+              render();
+            };
+
+            const txt = document.createElement("div");
+            txt.className = "cue-txt";
+            txt.textContent = t.text;
+
+            const del = document.createElement("button");
+            del.type = "button";
+            del.className = "del-btn";
+            del.textContent = "DEL";
+            del.onclick = () => {
+              state.tasks = state.tasks.filter(x => x.id !== t.id);
+              render();
+            };
+
+            card.appendChild(chk);
+            card.appendChild(txt);
+            card.appendChild(del);
+            bodyArea.appendChild(card);
+          });
+        }
+
+        seedBtn.onclick = () => {
+          if (state.tasks.length === 0) {
+            state.tasks = sampleTasks.map(t => ({ ...t }));
+          } else {
+            state.tasks = [];
+          }
+          render();
+        };
+
+        dollarBtn.onclick = () => {
+          renderConfig();
+          cfgSheetWrap.classList.add("open");
+        };
+
+        cfgSheetWrap.onclick = (e) => {
+          if (e.target === cfgSheetWrap) closeConfig();
+        };
+
+        plusBtn.onclick = () => {
+          closeConfig();
+          addModal.classList.add("open");
+          addInput.focus();
+        };
+
+        addCancel.onclick = () => {
+          addModal.classList.remove("open");
+          addForm.reset();
+        };
+
+        addModal.onclick = (e) => {
+          if (e.target === addModal) {
+            addModal.classList.remove("open");
+            addForm.reset();
+          }
+        };
+
+        addForm.onsubmit = (e) => {
+          e.preventDefault();
+          const val = addInput.value.trim();
+          if (!val) return;
+          state.tasks.unshift({ id: state.nextId++, text: val, done: false });
+          state.snoozedNote = "";
+          addModal.classList.remove("open");
+          addForm.reset();
+          render();
+        };
+
+        render();
+      });
+    })();
+  </script>
+</body>
+</html>

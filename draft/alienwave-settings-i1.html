@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave Settings — Iteration 1</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F4F4F4;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      min-height: 100vh;
+      padding: 24px 20px 64px;
+      line-height: 1.45;
+    }
+
+    .page-header {
+      max-width: 1100px;
+      margin: 0 auto 28px;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .page-header p {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-top: 3px;
+    }
+
+    .jump-nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .jump-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 2px solid var(--fg);
+      padding: 6px 11px;
+    }
+
+    .jump-nav a:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .feed {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 38px;
+    }
+
+    .var-row {
+      display: grid;
+      grid-template-columns: 368px 1fr;
+      gap: 30px;
+      align-items: start;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 24px;
+    }
+
+    @media (max-width: 880px) {
+      .var-row { grid-template-columns: 1fr; }
+      .phone-wrap { display: flex; justify-content: center; }
+    }
+
+    /* PHONE SHELL (ZERO SHADOWS) */
+    .phone-wrap {
+      position: sticky;
+      top: 24px;
+    }
+
+    @media (max-width: 880px) {
+      .phone-wrap { position: static; }
+    }
+
+    .phone-frame {
+      width: 356px;
+      max-width: 100%;
+      height: 650px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      flex: 1;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phone-screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .status-bar {
+      height: 26px;
+      padding: 0 10px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .notif-toast {
+      position: absolute;
+      top: 30px;
+      left: 8px;
+      right: 8px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 3px solid var(--s-fg);
+      padding: 10px 11px;
+      z-index: 40;
+      transform: translateY(-150%);
+      transition: transform 0.16s linear;
+      pointer-events: none;
+    }
+
+    .notif-toast.show {
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .notif-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--s-fg);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .notif-ttl {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .notif-msg {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      margin-top: 3px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .app-bar {
+      padding: 12px 14px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-bottom: 3px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .app-bar > div {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .app-title {
+      font-family: var(--font-mono);
+      font-size: 1.18rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .app-sub {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .passive-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      padding: 3px 7px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .search-row {
+      display: flex;
+      border-bottom: 2px solid var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .search-row input {
+      width: 100%;
+      border: none;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .search-row input::placeholder {
+      color: var(--s-fg);
+      opacity: 0.55;
+    }
+
+    .body-area {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px 12px 76px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .mod-card {
+      width: 100%;
+      max-width: 100%;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      padding: 11px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      font-family: var(--font-body);
+      flex-shrink: 0;
+    }
+
+    .mod-card:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .mod-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .mod-name {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      overflow-wrap: anywhere;
+    }
+
+    .mod-meta {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      opacity: 0.78;
+      overflow-wrap: anywhere;
+    }
+
+    .mod-arrow {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 900;
+      border: 2px solid currentColor;
+      padding: 2px 6px;
+      flex-shrink: 0;
+    }
+
+    /* SUBSCREEN CONTROLS */
+    .sub-bar {
+      width: 100%;
+      max-width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      flex-shrink: 0;
+    }
+
+    .sub-back {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: none;
+      border-right: 2px solid var(--s-fg);
+      padding: 7px 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sub-label {
+      padding: 0 10px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      flex: 1;
+      min-width: 0;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .set-row {
+      width: 100%;
+      max-width: 100%;
+      border: 2px solid var(--s-fg);
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .set-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .set-info strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .set-info small {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      opacity: 0.78;
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .set-btn {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 4px 8px;
+      cursor: pointer;
+      min-width: 54px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .set-btn.active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .slider-card {
+      width: 100%;
+      max-width: 100%;
+      border: 2px solid var(--s-fg);
+      padding: 10px;
+      background: var(--s-bg);
+      flex-shrink: 0;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      margin-bottom: 7px;
+    }
+
+    input[type="range"].brutal-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 12px;
+      background: var(--s-bg);
+      border: 2px solid var(--s-fg);
+      outline: none;
+    }
+
+    input[type="range"].brutal-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 16px;
+      background: var(--s-fg);
+      border: 2px solid var(--s-bg);
+      cursor: pointer;
+    }
+
+    .meter-bar {
+      height: 14px;
+      border: 2px solid var(--s-fg);
+      display: flex;
+      margin-top: 4px;
+    }
+
+    .meter-fill {
+      background: var(--s-fg);
+      height: 100%;
+    }
+
+    .intent-launch {
+      width: 100%;
+      max-width: 100%;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: 2px solid var(--s-fg);
+      padding: 9px 10px;
+      cursor: pointer;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    .intent-launch:hover {
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .fab-stack {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 15;
+    }
+
+    .fab-square {
+      width: 52px;
+      height: 52px;
+      border: 3px solid var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 1.5rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .fab-dollar {
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      z-index: 25;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .cfg-sheet {
+      width: 100%;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-top: 4px solid var(--s-fg);
+      padding: 14px;
+    }
+
+    .cfg-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 3px solid var(--s-fg);
+      padding-bottom: 8px;
+      margin-bottom: 4px;
+    }
+
+    .cfg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .cfg-btn {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    .cfg-btn.active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* RIGHT-SIDE NOTES */
+    .notes-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .var-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .var-tag {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 4px 10px;
+    }
+
+    .demo-toggle-btn {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--bg);
+      color: var(--fg);
+      border: 2px solid var(--fg);
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+
+    .demo-toggle-btn:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .var-title {
+      font-family: var(--font-mono);
+      font-size: 1.2rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .var-desc {
+      font-size: 0.9rem;
+    }
+
+    .note-box {
+      border: 2px solid var(--fg);
+      padding: 10px 13px;
+      font-size: 0.87rem;
+    }
+
+    .note-box h4 {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--fg);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .note-box ul {
+      padding-left: 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      border: 1px solid var(--fg);
+      padding: 0 4px;
+      font-size: 0.85em;
+      overflow-wrap: anywhere;
+    }
+
+    pre.tree-code {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.45;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 10px 12px;
+      overflow-x: auto;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div>
+      <h1>Alienwave Settings · Iteration 1</h1>
+      <p>Brutalist B&amp;W · Java + Gradle · Dependency-less &amp; Tiny · Monorepo Spec</p>
+    </div>
+    <nav class="jump-nav" aria-label="Jump to section">
+      <a href="#assumptions">Assumptions</a>
+      <a href="#stack">Stack</a>
+      <a href="#plan">Plan</a>
+      <a href="#convention">Convention</a>
+    </nav>
+  </header>
+
+  <main class="feed">
+    <article class="var-row">
+      <!-- LEFT: PHONE SHELL -->
+      <div class="phone-wrap">
+        <div class="phone-frame">
+          <div class="phone-screen" id="phoneScreen">
+            <div class="status-bar">
+              <span>23:21</span>
+              <span>SET · 84%</span>
+            </div>
+
+            <div class="notif-toast" id="notifToast" role="status">
+              <div class="notif-top">
+                <span>ALIENWAVE SETTINGS</span>
+                <span id="toastTag">ACTION</span>
+              </div>
+              <div class="notif-ttl" id="toastTitle"></div>
+              <div class="notif-msg" id="toastMsg"></div>
+            </div>
+
+            <header class="app-bar">
+              <div>
+                <div class="app-title">SETTINGS</div>
+                <div class="app-sub" id="appSub">9 MODULES</div>
+              </div>
+              <span class="passive-tag" id="passiveTag">API 34</span>
+            </header>
+
+            <div class="search-row">
+              <input type="text" id="filterInput" placeholder="SEARCH USERSPACE OR COM.ANDROID.*..." />
+            </div>
+
+            <div class="body-area" id="bodyArea"></div>
+
+            <div class="fab-stack">
+              <button class="fab-square fab-dollar" id="dollarBtn" type="button" aria-label="Open quick config">$</button>
+            </div>
+
+            <div class="modal-backdrop" id="cfgSheetWrap">
+              <div class="cfg-sheet" id="cfgMountSheet"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: ASSUMPTIONS, STACK, PLAN, CONVENTION -->
+      <div class="notes-col">
+        <div class="var-head-row">
+          <span class="var-tag">Iteration 1 · Settings</span>
+          <button type="button" class="demo-toggle-btn" id="invertPreviewBtn">Invert Screen</button>
+        </div>
+
+        <h2 class="var-title">Alienwave Settings App</h2>
+        <p class="var-desc">
+          Minimal black-and-white Android settings app spanning all userspace settings and <code>com.android.*</code> package data management strictly within Android's permission boundary, built for the <code>alienwave_*</code> monorepo in <code>.agents/instruction.yaml</code>.
+        </p>
+
+        <div class="note-box" id="assumptions">
+          <h4>Assumptions</h4>
+          <ul>
+            <li><strong>Strict Permission Boundary:</strong> Targets <code>minSdk 26</code> and <code>targetSdk 34</code> with zero root, zero hidden API reflection, and zero permission bypasses. Every control either uses public APIs with standard user-granted permissions (<code>WRITE_SETTINGS</code>, <code>ACCESS_NOTIFICATION_POLICY</code>, <code>PACKAGE_USAGE_STATS</code>) or launches Android's official <code>Settings.ACTION_*</code> and <code>Settings.Panel.*</code> intents.</li>
+            <li><strong>Full Userspace Coverage:</strong> Organizes the entire Android userspace settings surface—Network, Connected Devices, Apps &amp; Notifications, <code>com.android.*</code> Data, Display &amp; Sound, Battery &amp; Storage, Security &amp; Privacy, Accessibility &amp; Input, and System &amp; Accounts—behind an instant keyword filter.</li>
+            <li><strong><code>com.android.*</code> Data Management:</strong> Because apps cannot directly delete another package's private sandbox files without bypassing Android security, <code>alienwave_settings</code> inspects <code>com.android.*</code> packages via <code>PackageManager</code> (with <code>QUERY_ALL_PACKAGES</code>), reads code/data/cache sizes via <code>StorageStatsManager</code> (when Usage Access is granted), browses public <code>Settings.System</code>, <code>Global</code>, and <code>Secure</code> tables via <code>ContentResolver</code>, and opens <code>ACTION_APPLICATION_DETAILS_SETTINGS</code> so the user can clear cache, clear storage, disable, or force-stop each package safely.</li>
+            <li><strong>Zero Third-Party Dependencies:</strong> No AndroidX, AppCompat, Material Components, Kotlin stdlib, or image assets. UI uses core <code>android.app.Activity</code>, <code>android.widget.*</code>, and programmatic borders, keeping release APKs under ~100 KB.</li>
+            <li><strong>Test Scope:</strong> App source is Java-only. CI unit tests run on the JVM via minimal JUnit 4 (<code>testImplementation</code> only, zero bytes shipped in the APK) or plain Java assertions, with no local device or emulator testing.</li>
+            <li><strong>Strict Folder Convention:</strong> Every app directory prefixed with <code>alienwave_</code> shares the exact same internal layout and a shared root Gradle convention script, discovered automatically by <code>settings.gradle</code>.</li>
+            <li><strong>Unified Signing &amp; Key Fallback:</strong> All <code>alienwave_*</code> apps are signed with the same key from <code>ANDROID_KEYSTORE_BASE64</code>, <code>ANDROID_KEYSTORE_PASSWORD</code>, <code>ANDROID_KEY_ALIAS</code>, and <code>ANDROID_KEY_PASSWORD</code>. If any env variable is missing or empty, CI falls back deterministically to a shared developer keystore so every APK in the suite still shares one signature and builds never fail.</li>
+            <li><strong>CI-Only Build &amp; Rolling Release:</strong> Zero local builds on your PC. GitHub Actions triggers on changes inside any <code>alienwave_*</code> directory, runs tests and release builds, signs APKs, and updates the latest GitHub Release so GitHub Pages always lists every available app from the latest release.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="stack">
+          <h4>Stack</h4>
+          <ul>
+            <li><strong>Language:</strong> Java 17 (Android bytecode target Java 11/17, zero Kotlin runtime).</li>
+            <li><strong>Build &amp; Shrinker:</strong> Gradle 8.x (Groovy DSL <code>build.gradle</code>) + Android Gradle Plugin 8.x + R8 full mode (<code>minifyEnabled</code> + <code>shrinkResources</code>).</li>
+            <li><strong>UI &amp; OS APIs:</strong> Raw Android SDK (<code>Activity</code>, <code>ListView</code>, <code>LinearLayout</code>, <code>SeekBar</code>, <code>android.provider.Settings</code>, <code>PackageManager</code>, <code>StorageStatsManager</code>, <code>ContentResolver</code>, <code>AudioManager</code>, <code>BatteryManager</code>, <code>NotificationManager</code>).</li>
+            <li><strong>Testing &amp; Verification:</strong> Headless JVM unit tests (<code>./gradlew test</code>), Android <code>lintRelease</code>, and <code>apksigner verify</code> in CI.</li>
+            <li><strong>CI, Releases &amp; Pages:</strong> GitHub Actions (<code>ubuntu-latest</code>, Temurin JDK 17, Android SDK CLI), GitHub Releases (signed APKs + manifest JSON), and GitHub Pages (static brutalist B&amp;W download portal).</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="plan">
+          <h4>Plan</h4>
+          <ul>
+            <li><strong>Phase 1 · Monorepo &amp; Shared Convention:</strong> Add root Gradle wrapper, <code>gradle.properties</code>, <code>settings.gradle</code> (auto-including every <code>alienwave_*</code> folder), and <code>gradle/alienwave-app.gradle</code> enforcing identical SDK targets, R8 shrinking, and unified keystore + developer-key fallback signing.</li>
+            <li><strong>Phase 2 · Userspace Settings Registry &amp; Intent Engine:</strong> Build a static Java catalog mapping all Android userspace categories, individual settings actions, <code>Settings.Panel</code> sheets, and <code>WRITE_SETTINGS</code> / <code>PACKAGE_USAGE_STATS</code> permission checks with zero-allocation filtering.</li>
+            <li><strong>Phase 3 · <code>com.android.*</code> Data Manager &amp; Settings Inspector:</strong> Implement package discovery filtered to <code>com.android.*</code>, <code>StorageStatsManager</code> usage breakdown (app, data, cache), public <code>Settings.System</code>/<code>Global</code>/<code>Secure</code> key browser, and one-tap <code>ACTION_APPLICATION_DETAILS_SETTINGS</code> launch.</li>
+            <li><strong>Phase 4 · GitHub Actions Release Workflow:</strong> Add <code>.github/workflows/release.yml</code> triggered on <code>alienwave_*/**</code> changes to test, lint, build, sign with env secrets or fallback key, verify with <code>apksigner</code>, compute SHA-256 checksums, and publish APKs to the latest GitHub Release.</li>
+            <li><strong>Phase 5 · GitHub Pages &amp; Suite Expansion:</strong> Add <code>.github/workflows/pages.yml</code> listing all built <code>alienwave_*</code> APKs from the latest release, then reuse the exact template for <code>alienwave_file_manager</code>, <code>alienwave_phone_caller</code>, <code>alienwave_contacts</code>, and <code>alienwave_clock</code>.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="convention">
+          <h4>Convention</h4>
+          <pre class="tree-code">/alienwave
+├── .github/workflows/
+│   ├── release.yml
+│   └── pages.yml
+├── gradle/
+│   ├── alienwave-app.gradle
+│   └── wrapper/
+├── pages/
+├── settings.gradle
+├── gradle.properties
+└── alienwave_settings/
+    ├── app.properties
+    ├── build.gradle
+    └── src/
+        ├── main/
+        │   ├── AndroidManifest.xml
+        │   ├── java/com/alienwave/settings/
+        │   └── res/
+        └── test/java/com/alienwave/settings/</pre>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      const state = {
+        view: "home",
+        filter: "",
+        inverted: false,
+        usageAccess: true,
+        writeSettings: true,
+        brightness: 72,
+        timeout: "30S",
+        autoRotate: false,
+        volRing: 60,
+        volMedia: 80,
+        volAlarm: 90,
+        dnd: false,
+        vibrate: true,
+        androidFilter: ""
+      };
+
+      const modules = [
+        {
+          id: "network",
+          title: "01 Network & Connectivity",
+          meta: "Wi-Fi Panel · Mobile · Airplane · VPN · DNS",
+          keywords: "wifi cellular data hotspot tether airplane vpn private dns network"
+        },
+        {
+          id: "devices",
+          title: "02 Connected Devices",
+          meta: "Bluetooth · NFC · Cast · USB · Printing",
+          keywords: "bluetooth nfc cast usb otg print nearby devices"
+        },
+        {
+          id: "apps",
+          title: "03 Apps & Notifications",
+          meta: "Defaults · History · DND · Special Access",
+          keywords: "apps notifications default browser launcher special access write settings usage"
+        },
+        {
+          id: "comandroid",
+          title: "04 com.android.* Data",
+          meta: "System Packages · Cache · Storage · Keys",
+          keywords: "com.android.settings com.android.systemui com.android.phone com.android.documentsui cache data clear storage settings.system"
+        },
+        {
+          id: "display_sound",
+          title: "05 Display & Sound",
+          meta: "Brightness · Timeout · Volumes · Haptics",
+          keywords: "brightness screen timeout rotate font dark theme sound ring media alarm volume vibrate dnd"
+        },
+        {
+          id: "battery_storage",
+          title: "06 Battery & Storage",
+          meta: "84% Power · Saver · 41.2 GB Used",
+          keywords: "battery power saver usage internal storage files cache"
+        },
+        {
+          id: "security",
+          title: "07 Security & Privacy",
+          meta: "Lock Screen · Location · Permissions",
+          keywords: "security privacy lock fingerprint biometric location permissions dashboard credentials"
+        },
+        {
+          id: "accessibility",
+          title: "08 Accessibility & Input",
+          meta: "Contrast · Font Scale · Keyboards · Locale",
+          keywords: "accessibility talkback captions keyboard input method language locale"
+        },
+        {
+          id: "system",
+          title: "09 System & Accounts",
+          meta: "Accounts · Date · Update · Dev Options",
+          keywords: "accounts sync date time backup update developer options build about"
+        }
+      ];
+
+      const comAndroidPackages = [
+        { pkg: "com.android.settings", ver: "14 · UID 1000", app: "18.4 MB", data: "4.2 MB", cache: "1.1 MB" },
+        { pkg: "com.android.systemui", ver: "14 · UID 10112", app: "42.0 MB", data: "2.8 MB", cache: "640 KB" },
+        { pkg: "com.android.providers.settings", ver: "14 · UID 1000", app: "1.2 MB", data: "890 KB", cache: "44 KB" },
+        { pkg: "com.android.documentsui", ver: "14 · UID 10134", app: "9.6 MB", data: "1.5 MB", cache: "320 KB" },
+        { pkg: "com.android.phone", ver: "14 · UID 1001", app: "14.1 MB", data: "6.4 MB", cache: "512 KB" },
+        { pkg: "com.android.vending", ver: "41.8 · Play", app: "68.2 MB", data: "54.0 MB", cache: "19.8 MB" }
+      ];
+
+      const phoneScreen = document.getElementById("phoneScreen");
+      const appSub = document.getElementById("appSub");
+      const passiveTag = document.getElementById("passiveTag");
+      const filterInput = document.getElementById("filterInput");
+      const bodyArea = document.getElementById("bodyArea");
+      const dollarBtn = document.getElementById("dollarBtn");
+      const cfgSheetWrap = document.getElementById("cfgSheetWrap");
+      const cfgMountSheet = document.getElementById("cfgMountSheet");
+      const invertPreviewBtn = document.getElementById("invertPreviewBtn");
+
+      const notifToast = document.getElementById("notifToast");
+      const toastTag = document.getElementById("toastTag");
+      const toastTitle = document.getElementById("toastTitle");
+      const toastMsg = document.getElementById("toastMsg");
+      let toastTimer = null;
+
+      function ping(tag, title, msg) {
+        toastTag.textContent = tag;
+        toastTitle.textContent = title;
+        toastMsg.textContent = msg;
+        notifToast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => notifToast.classList.remove("show"), 2600);
+      }
+
+      function toggleInvert() {
+        state.inverted = !state.inverted;
+        phoneScreen.classList.toggle("inverted", state.inverted);
+        passiveTag.textContent = state.inverted ? "B/W" : "API 34";
+      }
+
+      invertPreviewBtn.onclick = toggleInvert;
+
+      filterInput.addEventListener("input", function (e) {
+        state.filter = e.target.value.trim().toLowerCase();
+        if (state.view !== "home") state.view = "home";
+        render();
+      });
+
+      function rowToggle(key, label, api) {
+        const on = !!state[key];
+        return `
+          <div class="set-row">
+            <div class="set-info">
+              <strong>${label}</strong>
+              <small>${api}</small>
+            </div>
+            <button type="button" class="set-btn ${on ? "active" : ""}" data-toggle="${key}">${on ? "ON" : "OFF"}</button>
+          </div>
+        `;
+      }
+
+      function rowSlider(key, label, val) {
+        return `
+          <div class="slider-card">
+            <div class="slider-head">
+              <span>${label}</span>
+              <span id="val_${key}">${val}%</span>
+            </div>
+            <input type="range" class="brutal-range" min="0" max="100" value="${val}" data-slider="${key}" />
+          </div>
+        `;
+      }
+
+      function renderHome() {
+        const list = modules.filter(m => {
+          if (!state.filter) return true;
+          return (m.title + " " + m.meta + " " + m.keywords).toLowerCase().includes(state.filter);
+        });
+
+        appSub.textContent = list.length + (list.length === 1 ? " MODULE" : " MODULES");
+
+        if (list.length === 0) {
+          bodyArea.innerHTML = `<div style="margin:auto;font-family:var(--font-mono);font-size:0.86rem;font-weight:700;text-align:center;">No matching userspace setting</div>`;
+          return;
+        }
+
+        bodyArea.innerHTML = list.map(m => `
+          <button type="button" class="mod-card" data-open="${m.id}">
+            <span class="mod-main">
+              <span class="mod-name">${m.title}</span>
+              <span class="mod-meta">${m.meta}</span>
+            </span>
+            <span class="mod-arrow">GO</span>
+          </button>
+        `).join("");
+
+        bodyArea.querySelectorAll("[data-open]").forEach(btn => {
+          btn.onclick = () => {
+            state.view = btn.getAttribute("data-open");
+            render();
+          };
+        });
+      }
+
+      function intentRow(title, subtitle, intentName, btnText) {
+        return `
+          <div class="set-row">
+            <div class="set-info">
+              <strong>${title}</strong>
+              <small>${subtitle}</small>
+            </div>
+            <button type="button" class="set-btn" data-intent="${intentName}">${btnText || "OPEN"}</button>
+          </div>
+        `;
+      }
+
+      function renderSub(id) {
+        const mod = modules.find(m => m.id === id);
+        appSub.textContent = mod.title.toUpperCase();
+
+        let html = `
+          <div class="sub-bar">
+            <button type="button" class="sub-back" id="backBtn">BACK</button>
+            <span class="sub-label">${mod.title}</span>
+          </div>
+        `;
+
+        if (id === "network") {
+          html += intentRow("WI-FI & INTERNET PANEL", "Settings.Panel.ACTION_INTERNET_CONNECTIVITY", "Settings.Panel.ACTION_INTERNET_CONNECTIVITY");
+          html += intentRow("WI-FI SETTINGS", "Settings.ACTION_WIFI_SETTINGS", "Settings.ACTION_WIFI_SETTINGS");
+          html += intentRow("MOBILE NETWORK", "Settings.ACTION_NETWORK_OPERATOR_SETTINGS", "Settings.ACTION_NETWORK_OPERATOR_SETTINGS");
+          html += intentRow("AIRPLANE MODE", "Settings.ACTION_AIRPLANE_MODE_SETTINGS", "Settings.ACTION_AIRPLANE_MODE_SETTINGS");
+          html += intentRow("VPN & PRIVATE DNS", "Settings.ACTION_VPN_SETTINGS", "Settings.ACTION_VPN_SETTINGS");
+          html += intentRow("DATA SAVER", "Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS", "Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS");
+        } else if (id === "devices") {
+          html += intentRow("BLUETOOTH", "Settings.ACTION_BLUETOOTH_SETTINGS", "Settings.ACTION_BLUETOOTH_SETTINGS");
+          html += intentRow("NFC & PAYMENTS", "Settings.ACTION_NFC_SETTINGS", "Settings.ACTION_NFC_SETTINGS");
+          html += intentRow("CAST & DISPLAYS", "Settings.ACTION_CAST_SETTINGS", "Settings.ACTION_CAST_SETTINGS");
+          html += intentRow("PRINT SERVICES", "Settings.ACTION_PRINT_SETTINGS", "Settings.ACTION_PRINT_SETTINGS");
+          html += intentRow("CONNECTED DEVICES", "Settings.ACTION_WIRELESS_SETTINGS", "Settings.ACTION_WIRELESS_SETTINGS");
+        } else if (id === "apps") {
+          html += intentRow("ALL INSTALLED APPS", "Settings.ACTION_APPLICATION_SETTINGS", "Settings.ACTION_APPLICATION_SETTINGS");
+          html += intentRow("DEFAULT APPS", "Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS", "Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS");
+          html += intentRow("NOTIFICATIONS", "Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS", "Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS");
+          html += rowToggle("writeSettings", "MODIFY SYSTEM SETTINGS", "ACTION_MANAGE_WRITE_SETTINGS");
+          html += rowToggle("usageAccess", "USAGE DATA ACCESS", "ACTION_USAGE_ACCESS_SETTINGS");
+          html += intentRow("UNKNOWN APP INSTALLS", "Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES", "Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES");
+        } else if (id === "comandroid") {
+          html += `
+            <div class="set-row">
+              <div class="set-info">
+                <strong>PACKAGE SCOPE: COM.ANDROID.*</strong>
+                <small>${state.usageAccess ? "StorageStatsManager active (Usage Access ON)" : "Grant Usage Access for data & cache sizes"}</small>
+              </div>
+              <button type="button" class="set-btn ${state.usageAccess ? "active" : ""}" data-intent="Settings.ACTION_USAGE_ACCESS_SETTINGS">${state.usageAccess ? "GRANTED" : "GRANT"}</button>
+            </div>
+          `;
+          html += comAndroidPackages.map(p => `
+            <div class="set-row">
+              <div class="set-info">
+                <strong>${p.pkg}</strong>
+                <small>${p.ver} · App ${p.app} · Data ${p.data} · Cache ${p.cache}</small>
+              </div>
+              <button type="button" class="set-btn" data-pkg="${p.pkg}">DATA</button>
+            </div>
+          `).join("");
+          html += intentRow("READ SETTINGS.SYSTEM / GLOBAL", "ContentResolver.query(Settings.*.CONTENT_URI)", "Settings.System.CONTENT_URI (Read-Only)");
+          html += `<button type="button" class="intent-launch" data-intent="Intent.ACTION_MANAGE_PACKAGE_STORAGE">MANAGE PACKAGE STORAGE</button>`;
+        } else if (id === "display_sound") {
+          html += rowSlider("brightness", "BRIGHTNESS (WRITE_SETTINGS)", state.brightness);
+          html += `
+            <div class="set-row">
+              <div class="set-info">
+                <strong>SCREEN TIMEOUT</strong>
+                <small>Settings.System.SCREEN_OFF_TIMEOUT</small>
+              </div>
+              <button type="button" class="set-btn active" id="timeoutBtn">${state.timeout}</button>
+            </div>
+          `;
+          html += rowToggle("autoRotate", "AUTO ROTATE", "Settings.System.ACCELEROMETER_ROTATION");
+          html += rowSlider("volRing", "RING VOLUME (AudioManager)", state.volRing);
+          html += rowSlider("volMedia", "MEDIA VOLUME (AudioManager)", state.volMedia);
+          html += rowSlider("volAlarm", "ALARM VOLUME (AudioManager)", state.volAlarm);
+          html += rowToggle("dnd", "DO NOT DISTURB", "NotificationManager interruption filter");
+          html += rowToggle("vibrate", "HAPTICS & VIBRATE", "AudioManager.RINGER_MODE_VIBRATE");
+          html += intentRow("DISPLAY SETTINGS", "Settings.ACTION_DISPLAY_SETTINGS", "Settings.ACTION_DISPLAY_SETTINGS");
+          html += intentRow("SOUND PANEL", "Settings.Panel.ACTION_VOLUME", "Settings.Panel.ACTION_VOLUME");
+        } else if (id === "battery_storage") {
+          html += `
+            <div class="slider-card">
+              <div class="slider-head"><span>BATTERY LEVEL</span><span>84% · DISCHARGING</span></div>
+              <div class="meter-bar"><div class="meter-fill" style="width:84%;"></div></div>
+            </div>
+            <div class="slider-card">
+              <div class="slider-head"><span>INTERNAL STORAGE</span><span>41.2 / 64 GB</span></div>
+              <div class="meter-bar"><div class="meter-fill" style="width:64%;"></div></div>
+            </div>
+          `;
+          html += intentRow("BATTERY USAGE", "Intent.ACTION_POWER_USAGE_SUMMARY", "Intent.ACTION_POWER_USAGE_SUMMARY");
+          html += intentRow("BATTERY SAVER", "Settings.ACTION_BATTERY_SAVER_SETTINGS", "Settings.ACTION_BATTERY_SAVER_SETTINGS");
+          html += intentRow("STORAGE MANAGER", "Settings.ACTION_INTERNAL_STORAGE_SETTINGS", "Settings.ACTION_INTERNAL_STORAGE_SETTINGS");
+        } else if (id === "security") {
+          html += intentRow("SECURITY & LOCK SCREEN", "Settings.ACTION_SECURITY_SETTINGS", "Settings.ACTION_SECURITY_SETTINGS");
+          html += intentRow("BIOMETRIC ENROLL", "Settings.ACTION_BIOMETRIC_ENROLL", "Settings.ACTION_BIOMETRIC_ENROLL");
+          html += intentRow("PRIVACY SETTINGS", "Settings.ACTION_PRIVACY_SETTINGS", "Settings.ACTION_PRIVACY_SETTINGS");
+          html += intentRow("LOCATION ACCESS", "Settings.ACTION_LOCATION_SOURCE_SETTINGS", "Settings.ACTION_LOCATION_SOURCE_SETTINGS");
+        } else if (id === "accessibility") {
+          html += intentRow("ACCESSIBILITY", "Settings.ACTION_ACCESSIBILITY_SETTINGS", "Settings.ACTION_ACCESSIBILITY_SETTINGS");
+          html += intentRow("CAPTIONING", "Settings.ACTION_CAPTIONING_SETTINGS", "Settings.ACTION_CAPTIONING_SETTINGS");
+          html += intentRow("KEYBOARDS & INPUT", "Settings.ACTION_INPUT_METHOD_SETTINGS", "Settings.ACTION_INPUT_METHOD_SETTINGS");
+          html += intentRow("LANGUAGES & LOCALE", "Settings.ACTION_LOCALE_SETTINGS", "Settings.ACTION_LOCALE_SETTINGS");
+        } else if (id === "system") {
+          html += intentRow("ACCOUNTS & SYNC", "Settings.ACTION_SYNC_SETTINGS", "Settings.ACTION_SYNC_SETTINGS");
+          html += intentRow("DATE & TIME", "alienwave_clock or ACTION_DATE_SETTINGS", "Settings.ACTION_DATE_SETTINGS");
+          html += intentRow("DEVICE INFO", "Settings.ACTION_DEVICE_INFO_SETTINGS", "Settings.ACTION_DEVICE_INFO_SETTINGS");
+          html += intentRow("DEVELOPER OPTIONS", "Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS", "Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS");
+        }
+
+        bodyArea.innerHTML = html;
+
+        document.getElementById("backBtn").onclick = () => {
+          state.view = "home";
+          render();
+        };
+
+        bodyArea.querySelectorAll("[data-toggle]").forEach(btn => {
+          btn.onclick = () => {
+            const k = btn.getAttribute("data-toggle");
+            state[k] = !state[k];
+            ping("TOGGLE", k.toUpperCase(), state[k] ? "SET TO ON" : "SET TO OFF");
+            render();
+          };
+        });
+
+        bodyArea.querySelectorAll("[data-slider]").forEach(inp => {
+          inp.oninput = () => {
+            const k = inp.getAttribute("data-slider");
+            state[k] = Number(inp.value);
+            const label = document.getElementById("val_" + k);
+            if (label) label.textContent = state[k] + "%";
+          };
+        });
+
+        const timeoutBtn = document.getElementById("timeoutBtn");
+        if (timeoutBtn) {
+          timeoutBtn.onclick = () => {
+            const seq = ["15S", "30S", "1M", "5M", "10M"];
+            state.timeout = seq[(seq.indexOf(state.timeout) + 1) % seq.length];
+            ping("SYSTEM", "SCREEN TIMEOUT", "Updated to " + state.timeout);
+            render();
+          };
+        }
+
+        bodyArea.querySelectorAll("[data-pkg]").forEach(btn => {
+          btn.onclick = () => {
+            const pkg = btn.getAttribute("data-pkg");
+            ping("COM.ANDROID DATA", pkg, "Launched ACTION_APPLICATION_DETAILS_SETTINGS (package:" + pkg + ")");
+          };
+        });
+
+        bodyArea.querySelectorAll("[data-intent]").forEach(btn => {
+          btn.onclick = () => {
+            const intentName = btn.getAttribute("data-intent");
+            ping("INTENT", intentName, "Dispatched within Android permission boundary");
+          };
+        });
+      }
+
+      function renderConfig() {
+        cfgMountSheet.innerHTML = `
+          <div class="cfg-head">
+            <span>$ CONFIG</span>
+            <button type="button" class="cfg-btn" data-act="close">X</button>
+          </div>
+          <div class="cfg-row">
+            <span>INVERT</span>
+            <button type="button" class="cfg-btn ${state.inverted ? "active" : ""}" data-act="invert">${state.inverted ? "B/W" : "W/B"}</button>
+          </div>
+          <div class="cfg-row">
+            <span>HOME</span>
+            <button type="button" class="cfg-btn" data-act="home">ALL MODULES</button>
+          </div>
+          <div class="cfg-row">
+            <span>SYSTEM</span>
+            <button type="button" class="cfg-btn" data-act="sys">ANDROID SETTINGS</button>
+          </div>
+        `;
+
+        cfgMountSheet.querySelector('[data-act="close"]').onclick = () => cfgSheetWrap.classList.remove("open");
+        cfgMountSheet.querySelector('[data-act="invert"]').onclick = () => {
+          toggleInvert();
+          renderConfig();
+        };
+        cfgMountSheet.querySelector('[data-act="home"]').onclick = () => {
+          state.view = "home";
+          state.filter = "";
+          filterInput.value = "";
+          cfgSheetWrap.classList.remove("open");
+          render();
+        };
+        cfgMountSheet.querySelector('[data-act="sys"]').onclick = () => {
+          cfgSheetWrap.classList.remove("open");
+          ping("INTENT", "Settings.ACTION_SETTINGS", "Opened fallback OS settings");
+        };
+      }
+
+      dollarBtn.onclick = () => {
+        renderConfig();
+        cfgSheetWrap.classList.add("open");
+      };
+
+      cfgSheetWrap.onclick = (e) => {
+        if (e.target === cfgSheetWrap) cfgSheetWrap.classList.remove("open");
+      };
+
+      function render() {
+        if (state.view === "home") renderHome();
+        else renderSub(state.view);
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>

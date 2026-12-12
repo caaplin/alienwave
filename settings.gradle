@@ -1,0 +1,23 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'alienwave'
+
+rootDir.listFiles()?.findAll { File dir ->
+    dir.isDirectory() && dir.name.startsWith('alienwave_') && new File(dir, 'build.gradle').exists()
+}?.sort { it.name }?.each { File appDir ->
+    include ":${appDir.name}"
+}

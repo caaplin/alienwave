@@ -1,0 +1,168 @@
+name: Release Alienwave Apps
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'alienwave_*/**'
+      - 'gradle/**'
+      - 'settings.gradle'
+      - 'build.gradle'
+      - 'gradle.properties'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 34 platform and build-tools
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Test, lint, and build signed release APKs
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle testReleaseUnitTest lintRelease assembleRelease --no-daemon --stacktrace
+
+      - name: Verify signatures and prepare release assets
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist
+
+          APKSIGNER="$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          echo "Using apksigner: $APKSIGNER"
+
+          python3 - <<'PY'
+          import json, os, subprocess, hashlib, datetime
+
+          apksigner = None
+          bt_root = os.path.join(os.environ["ANDROID_HOME"], "build-tools")
+          versions = sorted(os.listdir(bt_root))
+          apksigner = os.path.join(bt_root, versions[-1], "apksigner")
+
+          apps = []
+          notes = ["# Alienwave Suite Latest Release", "", "| App | Package | Version | Size | SHA-256 |", "| --- | --- | --- | --- | --- |"]
+
+          for entry in sorted(os.listdir(".")):
+              if not (os.path.isdir(entry) and entry.startswith("alienwave_") and os.path.isfile(os.path.join(entry, "app.properties"))):
+                  continue
+              props = {}
+              with open(os.path.join(entry, "app.properties")) as f:
+                  for line in f:
+                      line = line.strip()
+                      if line and not line.startswith("#") and "=" in line:
+                          k, v = line.split("=", 1)
+                          props[k.strip()] = v.strip()
+
+              apk_src = os.path.join(entry, "build", "outputs", "apk", "release", f"{entry}-release.apk")
+              if not os.path.isfile(apk_src):
+                  raise SystemExit(f"Missing release APK: {apk_src}")
+
+              subprocess.run([apksigner, "verify", "--print-certs", apk_src], check=True)
+
+              version_name = props.get("versionName", "0.1.0")
+              apk_name = f"{entry}-v{version_name}.apk"
+              apk_dst = os.path.join("dist", apk_name)
+              with open(apk_src, "rb") as src, open(apk_dst, "wb") as dst:
+                  data = src.read()
+                  dst.write(data)
+
+              sha256 = hashlib.sha256(data).hexdigest()
+              size_bytes = len(data)
+              app_rec = {
+                  "folder": entry,
+                  "appName": props.get("appName", entry),
+                  "applicationId": props.get("applicationId", ""),
+                  "versionCode": int(props.get("versionCode", "1")),
+                  "versionName": version_name,
+                  "apkFile": apk_name,
+                  "sizeBytes": size_bytes,
+                  "sha256": sha256
+              }
+              apps.append(app_rec)
+              notes.append(f"| {app_rec['appName']} | `{app_rec['applicationId']}` | v{version_name} ({app_rec['versionCode']}) | {size_bytes} B | `{sha256[:16]}...` |")
+
+          manifest = {
+              "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "apps": apps
+          }
+          with open("dist/apps-manifest.json", "w") as f:
+              json.dump(manifest, f, indent=2)
+          with open("dist/RELEASE_NOTES.md", "w") as f:
+              f.write("\n".join(notes) + "\n")
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Publish latest GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release delete latest --yes || true
+          git push origin :refs/tags/latest || true
+          gh release create latest dist/*.apk dist/apps-manifest.json \
+            --latest \
+            --title "Alienwave Suite (Latest)" \
+            --notes-file dist/RELEASE_NOTES.md
+
+      - name: Upload distribution artifact for Pages
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-manifest
+          path: dist/apps-manifest.json
+
+  deploy-pages:
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download release manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-manifest
+          path: pages
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

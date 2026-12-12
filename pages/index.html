@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave · Android Suite Downloads</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F4F4F4;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    body.inverted {
+      --bg: #000000;
+      --fg: #FFFFFF;
+      --inv-bg: #FFFFFF;
+      --inv-fg: #000000;
+      --grid-bg: #111111;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      min-height: 100vh;
+      padding: 24px 20px 64px;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .page-header {
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .page-header p {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-top: 4px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn-link,
+    .btn-action {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 2px solid var(--fg);
+      padding: 7px 12px;
+      cursor: pointer;
+      display: inline-block;
+    }
+
+    .btn-link:hover,
+    .btn-action:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .btn-secondary {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .btn-secondary:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .status-strip {
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 12px 16px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .app-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    .app-card {
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .app-info {
+      flex: 1;
+      min-width: 240px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .app-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .app-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 2px 8px;
+    }
+
+    .app-badge.planned {
+      background: var(--bg);
+      color: var(--fg);
+      border: 2px solid var(--fg);
+    }
+
+    .app-name {
+      font-family: var(--font-mono);
+      font-size: 1.12rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .app-meta {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .sha-line {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      word-break: break-all;
+      opacity: 0.82;
+    }
+
+    .app-dl {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 640px) {
+      .app-dl {
+        align-items: flex-start;
+      }
+    }
+
+    .size-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .footer-note {
+      background: var(--bg);
+      border: 2px solid var(--fg);
+      padding: 12px 16px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="page-header">
+      <div>
+        <h1>Alienwave · Android Suite</h1>
+        <p>Minimal Java + Gradle APKs · Dependency-less · Signed &amp; Built by GitHub Actions</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn-link btn-secondary" href="https://github.com/caaplin/alienwave/releases/latest" target="_blank" rel="noopener">Latest Release</a>
+        <a class="btn-link btn-secondary" href="https://github.com/caaplin/alienwave" target="_blank" rel="noopener">Repository</a>
+        <button type="button" class="btn-action" id="invertBtn">Invert Theme</button>
+      </div>
+    </header>
+
+    <div class="status-strip" id="statusStrip">
+      <span>SOURCE: LOADING RELEASE MANIFEST...</span>
+      <span>SIGNING: UNIFIED KEYSTORE OR DEV FALLBACK</span>
+    </div>
+
+    <main class="app-grid" id="appGrid"></main>
+
+    <footer class="footer-note">
+      Every folder prefixed with <code>alienwave_</code> is built, unit-tested, linted, signed with the shared keystore, and published here automatically from the latest GitHub Actions release.
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const REPO = "caaplin/alienwave";
+      const PLANNED_SUITE = [
+        { folder: "alienwave_settings", name: "Settings", pkg: "com.alienwave.settings", desc: "Userspace Android settings & com.android.* data manager" },
+        { folder: "alienwave_file_manager", name: "File Manager", pkg: "com.alienwave.file_manager", desc: "Fast storage browser and file operations" },
+        { folder: "alienwave_phone_caller", name: "Phone Caller", pkg: "com.alienwave.phone_caller", desc: "Minimal dialer and call launcher" },
+        { folder: "alienwave_contacts", name: "Contacts", pkg: "com.alienwave.contacts", desc: "Lightweight address book" },
+        { folder: "alienwave_clock", name: "Clock", pkg: "com.alienwave.clock", desc: "Alarms, timer, stopwatch, world clock" }
+      ];
+
+      const appGrid = document.getElementById("appGrid");
+      const statusStrip = document.getElementById("statusStrip");
+      const invertBtn = document.getElementById("invertBtn");
+
+      invertBtn.onclick = function () {
+        document.body.classList.toggle("inverted");
+      };
+
+      function fmtBytes(bytes) {
+        if (!bytes || bytes <= 0) return "0 B";
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+      }
+
+      function renderApps(manifest, sourceLabel) {
+        const releasedMap = {};
+        if (manifest && Array.isArray(manifest.apps)) {
+          manifest.apps.forEach(function (a) {
+            releasedMap[a.folder] = a;
+          });
+        }
+
+        const builtCount = Object.keys(releasedMap).length;
+        const ts = manifest && manifest.generated_at ? manifest.generated_at : "N/A";
+        statusStrip.innerHTML =
+          "<span>RELEASE: " + sourceLabel + " · " + builtCount + " READY</span>" +
+          "<span>UPDATED: " + ts + "</span>";
+
+        const ordered = [];
+        PLANNED_SUITE.forEach(function (p) {
+          ordered.push({ planned: p, live: releasedMap[p.folder] || null });
+          delete releasedMap[p.folder];
+        });
+        Object.keys(releasedMap).sort().forEach(function (extraKey) {
+          const live = releasedMap[extraKey];
+          ordered.push({
+            planned: { folder: live.folder, name: live.appName || live.folder, pkg: live.applicationId || "", desc: "Alienwave suite module" },
+            live: live
+          });
+        });
+
+        appGrid.innerHTML = ordered.map(function (item) {
+          const p = item.planned;
+          const live = item.live;
+
+          if (!live) {
+            return (
+              '<article class="app-card">' +
+                '<div class="app-info">' +
+                  '<div class="app-top">' +
+                    '<span class="app-badge planned">PLANNED</span>' +
+                    '<span class="app-name">' + p.name + '</span>' +
+                  '</div>' +
+                  '<div class="app-meta">' + p.folder + ' · ' + p.pkg + '</div>' +
+                  '<div class="app-meta">' + p.desc + '</div>' +
+                '</div>' +
+                '<div class="app-dl">' +
+                  '<span class="size-tag">NOT BUILT YET</span>' +
+                '</div>' +
+              '</article>'
+            );
+          }
+
+          const dlUrl = live.downloadUrl || ("https://github.com/" + REPO + "/releases/latest/download/" + live.apkFile);
+          return (
+            '<article class="app-card">' +
+              '<div class="app-info">' +
+                '<div class="app-top">' +
+                  '<span class="app-badge">READY · v' + live.versionName + '</span>' +
+                  '<span class="app-name">' + (live.appName || p.name) + '</span>' +
+                '</div>' +
+                '<div class="app-meta">' + live.folder + ' · ' + live.applicationId + ' · Code ' + live.versionCode + '</div>' +
+                '<div class="app-meta">' + p.desc + '</div>' +
+                '<div class="sha-line">SHA256: ' + (live.sha256 || "N/A") + '</div>' +
+              '</div>' +
+              '<div class="app-dl">' +
+                '<a class="btn-link" href="' + dlUrl + '">DOWNLOAD APK</a>' +
+                '<span class="size-tag">' + fmtBytes(live.sizeBytes) + ' · ' + live.apkFile + '</span>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join("");
+      }
+
+      async function load() {
+        let localManifest = null;
+        try {
+          const res = await fetch("./apps-manifest.json", { cache: "no-store" });
+          if (res.ok) {
+            localManifest = await res.json();
+          }
+        } catch (e) {}
+
+        try {
+          const relRes = await fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {
+            headers: { "Accept": "application/vnd.github+json" }
+          });
+          if (relRes.ok) {
+            const rel = await relRes.json();
+            const manifestAsset = (rel.assets || []).find(function (a) { return a.name === "apps-manifest.json"; });
+            if (manifestAsset && localManifest && localManifest.release_run_id === (rel.tag_name + ":" + rel.published_at)) {
+              renderApps(localManifest, rel.tag_name.toUpperCase());
+              return;
+            }
+            const apkAssets = (rel.assets || []).filter(function (a) { return a.name.endsWith(".apk"); });
+            if (localManifest && Array.isArray(localManifest.apps)) {
+              localManifest.apps.forEach(function (app) {
+                const match = apkAssets.find(function (a) { return a.name === app.apkFile; });
+                if (match) {
+                  app.downloadUrl = match.browser_download_url;
+                  app.sizeBytes = match.size;
+                }
+              });
+              renderApps(localManifest, rel.tag_name.toUpperCase());
+              return;
+            }
+            if (apkAssets.length > 0) {
+              renderApps({
+                generated_at: rel.published_at,
+                apps: apkAssets.map(function (a) {
+                  const base = a.name.replace(/-v[^-]+\.apk$/, "").replace(/\.apk$/, "");
+                  return {
+                    folder: base,
+                    appName: base.replace(/^alienwave_/, "").replace(/_/g, " "),
+                    applicationId: "com.alienwave." + base.replace(/^alienwave_/, ""),
+                    versionName: "latest",
+                    versionCode: "-",
+                    apkFile: a.name,
+                    sizeBytes: a.size,
+                    downloadUrl: a.browser_download_url
+                  };
+                })
+              }, rel.tag_name.toUpperCase());
+              return;
+            }
+          }
+        } catch (e) {}
+
+        if (localManifest) {
+          renderApps(localManifest, "LATEST BUILD");
+        } else {
+          renderApps(null, "NO RELEASE YET");
+        }
+      }
+
+      load();
+    })();
+  </script>
+</body>
+</html>

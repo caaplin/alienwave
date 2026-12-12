@@ -1,0 +1,132 @@
+apply plugin: 'com.android.application'
+
+def appPropsFile = file('app.properties')
+if (!appPropsFile.exists()) {
+    throw new GradleException("Missing app.properties in ${project.projectDir}")
+}
+
+def appProps = new Properties()
+appPropsFile.withInputStream { appProps.load(it) }
+
+def reqProp = { String key ->
+    def val = appProps.getProperty(key)
+    if (val == null || val.trim().isEmpty()) {
+        throw new GradleException("Missing required property '${key}' in ${appPropsFile}")
+    }
+    return val.trim()
+}
+
+def signingDir = new File(rootProject.layout.buildDirectory.get().asFile, 'signing')
+def envB64 = System.getenv('ANDROID_KEYSTORE_BASE64')?.trim()
+def envStorePass = System.getenv('ANDROID_KEYSTORE_PASSWORD')?.trim()
+def envAlias = System.getenv('ANDROID_KEY_ALIAS')?.trim()
+def envKeyPass = System.getenv('ANDROID_KEY_PASSWORD')?.trim()
+
+def hasReleaseSigning = (envB64 && envStorePass && envAlias && envKeyPass)
+
+def resolvedStoreFile
+def resolvedStorePass
+def resolvedKeyAlias
+def resolvedKeyPass
+
+if (hasReleaseSigning) {
+    signingDir.mkdirs()
+    resolvedStoreFile = new File(signingDir, 'release.jks')
+    if (!resolvedStoreFile.exists()) {
+        resolvedStoreFile.bytes = Base64.decoder.decode(envB64.replaceAll('\\s+', ''))
+    }
+    resolvedStorePass = envStorePass
+    resolvedKeyAlias = envAlias
+    resolvedKeyPass = envKeyPass
+} else {
+    signingDir.mkdirs()
+    resolvedStoreFile = new File(signingDir, 'developer.jks')
+    resolvedStorePass = 'alienwave_dev_pass'
+    resolvedKeyAlias = 'alienwave_dev'
+    resolvedKeyPass = 'alienwave_dev_pass'
+    if (!resolvedStoreFile.exists()) {
+        def javaHomeKeytool = new File(System.getProperty('java.home'), 'bin/keytool')
+        def keytoolBin = javaHomeKeytool.exists() ? javaHomeKeytool.absolutePath : 'keytool'
+        def cmd = [
+            keytoolBin, '-genkeypair', '-v',
+            '-keystore', resolvedStoreFile.absolutePath,
+            '-storepass', resolvedStorePass,
+            '-alias', resolvedKeyAlias,
+            '-keypass', resolvedKeyPass,
+            '-keyalg', 'RSA',
+            '-keysize', '2048',
+            '-validity', '10000',
+            '-dname', 'CN=Alienwave Dev, OU=Core, O=Alienwave, L=Local, ST=Dev, C=US'
+        ]
+        def proc = cmd.execute()
+        def errBuf = new StringBuffer()
+        proc.waitForProcessOutput(new StringBuffer(), errBuf)
+        if (proc.exitValue() != 0 && !resolvedStoreFile.exists()) {
+            throw new GradleException("Failed to create fallback developer keystore: ${errBuf}")
+        }
+    }
+}
+
+android {
+    namespace reqProp('applicationId')
+    compileSdk 34
+
+    defaultConfig {
+        applicationId reqProp('applicationId')
+        minSdk Integer.parseInt(appProps.getProperty('minSdk', '26'))
+        targetSdk Integer.parseInt(appProps.getProperty('targetSdk', '34'))
+        versionCode Integer.parseInt(reqProp('versionCode'))
+        versionName reqProp('versionName')
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        release {
+            storeFile resolvedStoreFile
+            storePassword resolvedStorePass
+            keyAlias resolvedKeyAlias
+            keyPassword resolvedKeyPass
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            signingConfig signingConfigs.release
+            def appProguard = file('proguard-rules.pro')
+            if (appProguard.exists()) {
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    "${rootDir}/gradle/proguard-alienwave.pro",
+                    appProguard
+            } else {
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    "${rootDir}/gradle/proguard-alienwave.pro"
+            }
+        }
+    }
+
+    lint {
+        abortOnError true
+        warningsAsErrors false
+        disable 'QueryAllPackagesPermission', 'GradleDependency', 'AndroidGradlePluginVersion'
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/**', 'kotlin/**', '**/*.kotlin_builtins']
+        }
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
