@@ -189,9 +189,9 @@ public final class MediaIndexHelper {
         return out;
     }
 
-    public static List<AlbumBucket> buildAlbums(List<MediaItem> source, String query) {
+    public static List<AlbumBucket> buildAlbums(List<MediaItem> source, int mediaFilter, String query) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.US);
-        List<MediaItem> sorted = filterAndSort(source, null, FILTER_ALL, "", SORT_NEWEST);
+        List<MediaItem> sorted = filterAndSort(source, null, mediaFilter, "", SORT_NEWEST);
 
         Map<String, List<MediaItem>> grouped = new LinkedHashMap<>();
         for (MediaItem m : sorted) {

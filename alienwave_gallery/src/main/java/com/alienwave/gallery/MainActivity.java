@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
     private int sortMode;
     private String activeAlbum = "ALL MEDIA";
     private String searchQuery = "";
+    private boolean suppressSearchEvents = false;
     private boolean monoViewer = false;
     private boolean mediaDirty = true;
     private boolean hasLoadedOnce = false;
@@ -139,11 +140,6 @@ public class MainActivity extends Activity {
     private ImageView viewerImageView;
     private VideoView viewerVideoView;
     private TextView viewerMetaView;
-    private LinearLayout viewerActionsBar;
-    private Button vShareBtn;
-    private Button vSetAsBtn;
-    private Button vExifBtn;
-    private Button vDelBtn;
 
     private FrameLayout modalBackdrop;
     private LinearLayout modalSheet;
@@ -241,6 +237,7 @@ public class MainActivity extends Activity {
                     activeAlbum = bucket.name;
                     viewMode = VIEW_GRID;
                     prefs.edit().putString(KEY_VIEW_MODE, viewMode).apply();
+                    clearSearchQuietly();
                     applyFilterAsync();
                 }
             });
@@ -290,7 +287,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (modalBackdrop.getVisibility() == View.VISIBLE) {
-            modalBackdrop.setVisibility(View.GONE);
+            hideModal();
             return;
         }
         if (viewerOverlay.getVisibility() == View.VISIBLE) {
@@ -299,6 +296,7 @@ public class MainActivity extends Activity {
         }
         if (!"ALL MEDIA".equals(activeAlbum) && !VIEW_ALBUMS.equals(viewMode)) {
             activeAlbum = "ALL MEDIA";
+            clearSearchQuietly();
             applyFilterAsync();
             return;
         }
@@ -386,6 +384,7 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 viewMode = VIEW_ALBUMS.equals(viewMode) ? VIEW_GRID : VIEW_ALBUMS;
                 prefs.edit().putString(KEY_VIEW_MODE, viewMode).apply();
+                clearSearchQuietly();
                 applyFilterAsync();
             }
         });
@@ -433,6 +432,9 @@ public class MainActivity extends Activity {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (suppressSearchEvents) {
+                    return;
+                }
                 searchQuery = s != null ? s.toString() : "";
                 mainHandler.removeCallbacks(debouncedFilterTask);
                 mainHandler.postDelayed(debouncedFilterTask, 120);
@@ -498,10 +500,14 @@ public class MainActivity extends Activity {
         mainColumn.addView(contentFrame);
         rootFrame.addView(mainColumn);
 
+        buildViewerOverlay();
+        rootFrame.addView(viewerOverlay);
+
         dollarFab = new Button(this);
         dollarFab.setText("$");
         dollarFab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         dollarFab.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        dollarFab.setStateListAnimator(null);
         FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(
                 BrutalistUi.dp(this, 52), BrutalistUi.dp(this, 52));
         fabLp.gravity = Gravity.BOTTOM | Gravity.END;
@@ -511,13 +517,10 @@ public class MainActivity extends Activity {
         dollarFab.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openConfigSheet();
+                openDollarMenu();
             }
         });
         rootFrame.addView(dollarFab);
-
-        buildViewerOverlay();
-        rootFrame.addView(viewerOverlay);
 
         modalBackdrop = new FrameLayout(this);
         modalBackdrop.setBackgroundColor(Color.argb(180, 0, 0, 0));
@@ -525,7 +528,7 @@ public class MainActivity extends Activity {
         modalBackdrop.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                modalBackdrop.setVisibility(View.GONE);
+                hideModal();
             }
         });
 
@@ -627,66 +630,9 @@ public class MainActivity extends Activity {
         viewerMetaView = new TextView(this);
         viewerMetaView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         viewerMetaView.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
-        viewerMetaView.setPadding(BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 8),
-                BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 8));
+        viewerMetaView.setPadding(BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 10),
+                BrutalistUi.dp(this, 76), BrutalistUi.dp(this, 10));
         viewerOverlay.addView(viewerMetaView);
-
-        viewerActionsBar = new LinearLayout(this);
-        viewerActionsBar.setOrientation(LinearLayout.HORIZONTAL);
-        vShareBtn = makeViewerBarBtn("SHARE", false);
-        vSetAsBtn = makeViewerBarBtn("SET AS", false);
-        vExifBtn = makeViewerBarBtn("EXIF", false);
-        vDelBtn = makeViewerBarBtn("DELETE", true);
-
-        vShareBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (activeViewerItem != null) {
-                    shareItem(activeViewerItem);
-                }
-            }
-        });
-        vSetAsBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (activeViewerItem != null) {
-                    setAsItem(activeViewerItem);
-                }
-            }
-        });
-        vExifBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (activeViewerItem != null) {
-                    showExifSheet(activeViewerItem);
-                }
-            }
-        });
-        vDelBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (activeViewerItem != null) {
-                    requestDeleteItem(activeViewerItem);
-                }
-            }
-        });
-
-        viewerActionsBar.addView(vShareBtn);
-        viewerActionsBar.addView(vSetAsBtn);
-        viewerActionsBar.addView(vExifBtn);
-        viewerActionsBar.addView(vDelBtn);
-        viewerOverlay.addView(viewerActionsBar);
-    }
-
-    private Button makeViewerBarBtn(String text, boolean filled) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        b.setPadding(0, BrutalistUi.dp(this, 11), 0, BrutalistUi.dp(this, 11));
-        b.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        b.setTag(Boolean.valueOf(filled));
-        return b;
     }
 
     private void applyPalette() {
@@ -730,13 +676,6 @@ public class MainActivity extends Activity {
         viewerCanvas.setBackgroundColor(p.invBg);
         viewerMetaView.setTextColor(p.fg);
         viewerMetaView.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
-
-        Button[] barBtns = {vShareBtn, vSetAsBtn, vExifBtn, vDelBtn};
-        for (Button b : barBtns) {
-            boolean filled = Boolean.TRUE.equals(b.getTag());
-            b.setTextColor(filled ? p.invFg : p.fg);
-            b.setBackground(BrutalistUi.box(filled ? p.invBg : p.bg, p.fg, BrutalistUi.dp(this, 2)));
-        }
 
         mediaAdapter.updatePalette(p);
         albumAdapter.updatePalette(p);
@@ -801,7 +740,7 @@ public class MainActivity extends Activity {
                         ? Collections.<MediaIndexHelper.MediaItem>emptyList()
                         : MediaIndexHelper.filterAndSort(queried, album, filter, q, sort);
                 final List<MediaIndexHelper.AlbumBucket> buckets = albumMode
-                        ? MediaIndexHelper.buildAlbums(queried, q)
+                        ? MediaIndexHelper.buildAlbums(queried, filter, q)
                         : Collections.<MediaIndexHelper.AlbumBucket>emptyList();
 
                 mainHandler.post(new Runnable() {
@@ -842,7 +781,7 @@ public class MainActivity extends Activity {
                         ? Collections.<MediaIndexHelper.MediaItem>emptyList()
                         : MediaIndexHelper.filterAndSort(source, album, filter, q, sort);
                 final List<MediaIndexHelper.AlbumBucket> buckets = albumMode
-                        ? MediaIndexHelper.buildAlbums(source, q)
+                        ? MediaIndexHelper.buildAlbums(source, filter, q)
                         : Collections.<MediaIndexHelper.AlbumBucket>emptyList();
 
                 mainHandler.post(new Runnable() {
@@ -995,6 +934,7 @@ public class MainActivity extends Activity {
             thumbLoader.loadFullImage(this, item.contentUri, viewerImageView);
         }
         viewerOverlay.setVisibility(View.VISIBLE);
+        syncDollarFabVisibility();
     }
 
     private void applyViewerTone() {
@@ -1012,6 +952,11 @@ public class MainActivity extends Activity {
         viewerVideoView.stopPlayback();
         viewerOverlay.setVisibility(View.GONE);
         activeViewerItem = null;
+        if (modalBackdrop.getVisibility() == View.VISIBLE) {
+            hideModal();
+        } else {
+            syncDollarFabVisibility();
+        }
     }
 
     private void openExternalView(MediaIndexHelper.MediaItem item) {
@@ -1101,15 +1046,16 @@ public class MainActivity extends Activity {
         close.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                modalBackdrop.setVisibility(View.GONE);
+                hideModal();
             }
         });
         modalSheet.addView(close);
-        modalBackdrop.setVisibility(View.VISIBLE);
+        showModal();
     }
 
     private void requestDeleteItem(final MediaIndexHelper.MediaItem item) {
         if (Build.VERSION.SDK_INT >= 30) {
+            hideModal();
             try {
                 PendingIntent pi = MediaStore.createDeleteRequest(
                         getContentResolver(), Collections.singletonList(item.contentUri));
@@ -1138,7 +1084,7 @@ public class MainActivity extends Activity {
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                modalBackdrop.setVisibility(View.GONE);
+                hideModal();
             }
         });
 
@@ -1147,7 +1093,7 @@ public class MainActivity extends Activity {
         del.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                modalBackdrop.setVisibility(View.GONE);
+                hideModal();
                 try {
                     int n = getContentResolver().delete(item.contentUri, null, null);
                     if (n > 0) {
@@ -1166,7 +1112,136 @@ public class MainActivity extends Activity {
         row.addView(cancel);
         row.addView(del);
         modalSheet.addView(row);
+        showModal();
+    }
+
+    private void clearSearchQuietly() {
+        mainHandler.removeCallbacks(debouncedFilterTask);
+        searchQuery = "";
+        if (searchInput != null && !searchInput.getText().toString().isEmpty()) {
+            suppressSearchEvents = true;
+            searchInput.setText("");
+            suppressSearchEvents = false;
+        }
+    }
+
+    private void showModal() {
         modalBackdrop.setVisibility(View.VISIBLE);
+        syncDollarFabVisibility();
+    }
+
+    private void hideModal() {
+        modalBackdrop.setVisibility(View.GONE);
+        syncDollarFabVisibility();
+    }
+
+    private void syncDollarFabVisibility() {
+        boolean modalOpen = modalBackdrop != null && modalBackdrop.getVisibility() == View.VISIBLE;
+        if (dollarFab != null) {
+            dollarFab.setVisibility(modalOpen ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private void openDollarMenu() {
+        if (viewerOverlay.getVisibility() == View.VISIBLE && activeViewerItem != null) {
+            openViewerActionsSheet(activeViewerItem);
+        } else {
+            openConfigSheet();
+        }
+    }
+
+    private void openViewerActionsSheet(final MediaIndexHelper.MediaItem item) {
+        modalSheet.removeAllViews();
+        BrutalistUi.Palette p = new BrutalistUi.Palette(inverted);
+        modalSheet.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 3)));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(0, 0, 0, BrutalistUi.dp(this, 8));
+        TextView headTitle = BrutalistUi.monoText(this, "$ ACTIONS", 13f, true, p.fg);
+        headTitle.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        Button closeBtn = BrutalistUi.actionButton(this, "X", false, p);
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideModal();
+            }
+        });
+        head.addView(headTitle);
+        head.addView(closeBtn);
+        modalSheet.addView(head);
+
+        View divider = new View(this);
+        divider.setBackgroundColor(p.fg);
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, BrutalistUi.dp(this, 3));
+        divLp.bottomMargin = BrutalistUi.dp(this, 10);
+        divider.setLayoutParams(divLp);
+        modalSheet.addView(divider);
+
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        Button shareBtn = BrutalistUi.actionButton(this, "SHARE", false, p);
+        LinearLayout.LayoutParams r1Left = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        r1Left.rightMargin = BrutalistUi.dp(this, 6);
+        shareBtn.setLayoutParams(r1Left);
+        shareBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideModal();
+                shareItem(item);
+            }
+        });
+        row1.addView(shareBtn);
+
+        Button altBtn = BrutalistUi.actionButton(this, item.isVideo ? "OPEN" : "SET AS", false, p);
+        altBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        altBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideModal();
+                if (item.isVideo) {
+                    openExternalView(item);
+                } else {
+                    setAsItem(item);
+                }
+            }
+        });
+        row1.addView(altBtn);
+        modalSheet.addView(row1);
+
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams r2Lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        r2Lp.topMargin = BrutalistUi.dp(this, 8);
+        row2.setLayoutParams(r2Lp);
+
+        Button exifBtn = BrutalistUi.actionButton(this, item.isVideo ? "INFO" : "EXIF", false, p);
+        LinearLayout.LayoutParams r2Left = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        r2Left.rightMargin = BrutalistUi.dp(this, 6);
+        exifBtn.setLayoutParams(r2Left);
+        exifBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showExifSheet(item);
+            }
+        });
+        row2.addView(exifBtn);
+
+        Button delBtn = BrutalistUi.actionButton(this, "DELETE", true, p);
+        delBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        delBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                requestDeleteItem(item);
+            }
+        });
+        row2.addView(delBtn);
+        modalSheet.addView(row2);
+
+        showModal();
     }
 
     private void openConfigSheet() {
@@ -1184,7 +1259,7 @@ public class MainActivity extends Activity {
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                modalBackdrop.setVisibility(View.GONE);
+                hideModal();
             }
         });
         head.addView(headTitle);
@@ -1272,7 +1347,7 @@ public class MainActivity extends Activity {
         invRow.addView(invBtn);
         modalSheet.addView(invRow);
 
-        modalBackdrop.setVisibility(View.VISIBLE);
+        showModal();
     }
 
     private LinearLayout makeConfigRow(String label, BrutalistUi.Palette p) {

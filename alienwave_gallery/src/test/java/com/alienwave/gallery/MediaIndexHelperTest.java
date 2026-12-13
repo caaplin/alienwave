@@ -42,7 +42,7 @@ public class MediaIndexHelperTest {
 
     @Test
     public void buildsAlbumBucketsWithAllMediaFirst() {
-        List<MediaIndexHelper.AlbumBucket> buckets = MediaIndexHelper.buildAlbums(sample(), "");
+        List<MediaIndexHelper.AlbumBucket> buckets = MediaIndexHelper.buildAlbums(sample(), MediaIndexHelper.FILTER_ALL, "");
         assertEquals(3, buckets.size());
         assertEquals("ALL MEDIA", buckets.get(0).name);
         assertEquals(3, buckets.get(0).count);
@@ -50,6 +50,13 @@ public class MediaIndexHelperTest {
         assertEquals(2, buckets.get(1).count);
         assertEquals("Screenshots", buckets.get(2).name);
         assertEquals(1, buckets.get(2).count);
+
+        List<MediaIndexHelper.AlbumBucket> vidBuckets = MediaIndexHelper.buildAlbums(sample(), MediaIndexHelper.FILTER_VID, "");
+        assertEquals(2, vidBuckets.size());
+        assertEquals("ALL MEDIA", vidBuckets.get(0).name);
+        assertEquals(1, vidBuckets.get(0).count);
+        assertEquals("Camera", vidBuckets.get(1).name);
+        assertEquals(1, vidBuckets.get(1).count);
     }
 
     @Test

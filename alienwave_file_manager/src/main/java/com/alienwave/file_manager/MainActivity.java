@@ -97,6 +97,7 @@ public class MainActivity extends Activity {
     private File loadedDir;
     private boolean loadedShowHidden;
     private String searchQuery = "";
+    private boolean suppressSearchEvents = false;
     private List<FileOpsHelper.FileEntry> dirSnapshot = Collections.emptyList();
     private List<FileOpsHelper.FileEntry> displayedEntries = Collections.emptyList();
     private List<SafEntry> displayedSaf = Collections.emptyList();
@@ -125,6 +126,7 @@ public class MainActivity extends Activity {
     private TextView emptyTextView;
     private FileAdapter fileAdapter;
 
+    private LinearLayout fabStack;
     private Button dollarFab;
     private Button plusFab;
     private FrameLayout modalBackdrop;
@@ -288,7 +290,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (modalBackdrop.getVisibility() == View.VISIBLE) {
-            modalBackdrop.setVisibility(View.GONE);
+            hideModal();
             return;
         }
         if (!safMode && currentDir != null && !currentDir.equals(rootDir)) {
@@ -440,6 +442,9 @@ public class MainActivity extends Activity {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (suppressSearchEvents) {
+                    return;
+                }
                 searchQuery = s != null ? s.toString() : "";
                 mainHandler.removeCallbacks(debouncedFilterTask);
                 mainHandler.postDelayed(debouncedFilterTask, 120);
@@ -493,7 +498,7 @@ public class MainActivity extends Activity {
         mainColumn.addView(contentFrame);
         rootFrame.addView(mainColumn);
 
-        LinearLayout fabStack = new LinearLayout(this);
+        fabStack = new LinearLayout(this);
         fabStack.setOrientation(LinearLayout.VERTICAL);
         FrameLayout.LayoutParams stackLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
@@ -503,6 +508,7 @@ public class MainActivity extends Activity {
         fabStack.setLayoutParams(stackLp);
 
         dollarFab = new Button(this);
+        dollarFab.setStateListAnimator(null);
         dollarFab.setText("$");
         dollarFab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         dollarFab.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -519,6 +525,7 @@ public class MainActivity extends Activity {
         fabStack.addView(dollarFab);
 
         plusFab = new Button(this);
+        plusFab.setStateListAnimator(null);
         plusFab.setText("+");
         plusFab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         plusFab.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -539,7 +546,7 @@ public class MainActivity extends Activity {
         modalBackdrop.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                modalBackdrop.setVisibility(View.GONE);
+                hideModal();
             }
         });
 
@@ -633,10 +640,23 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showModal() {
+        fabStack.setVisibility(View.GONE);
+        modalBackdrop.setVisibility(View.VISIBLE);
+    }
+
+    private void hideModal() {
+        modalBackdrop.setVisibility(View.GONE);
+        fabStack.setVisibility(View.VISIBLE);
+    }
+
     private void openDirectory(File dir) {
         currentDir = dir;
+        mainHandler.removeCallbacks(debouncedFilterTask);
         searchQuery = "";
+        suppressSearchEvents = true;
         searchInput.setText("");
+        suppressSearchEvents = false;
         refreshCurrentView(true);
     }
 
@@ -724,6 +744,9 @@ public class MainActivity extends Activity {
     }
 
     private void applyFilterAndSortAsync() {
+        if (loadedDir == null || !loadedDir.equals(currentDir)) {
+            return;
+        }
         final int gen = loadGeneration.incrementAndGet();
         final List<FileOpsHelper.FileEntry> snap = dirSnapshot;
         final String q = searchQuery;
@@ -1037,7 +1060,7 @@ public class MainActivity extends Activity {
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                modalBackdrop.setVisibility(View.GONE);
+                hideModal();
             }
         });
         head.addView(title);
@@ -1065,76 +1088,125 @@ public class MainActivity extends Activity {
         info.setPadding(0, 0, 0, BrutalistUi.dp(this, 10));
         modalSheet.addView(info);
 
-        addActionPair(
-                file.isDirectory() ? "OPEN DIR" : "VIEW",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        modalBackdrop.setVisibility(View.GONE);
-                        if (file.isDirectory()) {
+        if (file.isDirectory()) {
+            addActionPair(
+                    "OPEN DIR",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            hideModal();
                             openDirectory(file);
-                        } else {
+                        }
+                    },
+                    "COPY",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            clipboardFile = file;
+                            clipboardMove = false;
+                            hideModal();
+                            toast("Copied " + file.getName());
+                            refreshCurrentView(false);
+                        }
+                    },
+                    p);
+
+            addActionPair(
+                    "CUT / MOVE",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            clipboardFile = file;
+                            clipboardMove = true;
+                            hideModal();
+                            toast("Cut " + file.getName());
+                            refreshCurrentView(false);
+                        }
+                    },
+                    "RENAME",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            openRenameSheet(file);
+                        }
+                    },
+                    p);
+
+            Button delBtn = BrutalistUi.actionButton(this, "DELETE", true, p);
+            LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            delBtn.setLayoutParams(delLp);
+            delBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openDeleteConfirmSheet(file);
+                }
+            });
+            modalSheet.addView(delBtn);
+        } else {
+            addActionPair(
+                    "VIEW",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            hideModal();
                             openContentUri(FileShareProvider.uriForFile(file), FileOpsHelper.guessMimeType(file.getName()));
                         }
-                    }
-                },
-                file.isDirectory() ? "RENAME" : "SHARE",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        if (file.isDirectory()) {
-                            openRenameSheet(file);
-                        } else {
-                            modalBackdrop.setVisibility(View.GONE);
+                    },
+                    "SHARE",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            hideModal();
                             shareContentUri(FileShareProvider.uriForFile(file), FileOpsHelper.guessMimeType(file.getName()));
                         }
-                    }
-                },
-                p);
+                    },
+                    p);
 
-        addActionPair(
-                "COPY",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        clipboardFile = file;
-                        clipboardMove = false;
-                        modalBackdrop.setVisibility(View.GONE);
-                        toast("Copied " + file.getName());
-                        refreshCurrentView(false);
-                    }
-                },
-                "CUT / MOVE",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        clipboardFile = file;
-                        clipboardMove = true;
-                        modalBackdrop.setVisibility(View.GONE);
-                        toast("Cut " + file.getName());
-                        refreshCurrentView(false);
-                    }
-                },
-                p);
+            addActionPair(
+                    "COPY",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            clipboardFile = file;
+                            clipboardMove = false;
+                            hideModal();
+                            toast("Copied " + file.getName());
+                            refreshCurrentView(false);
+                        }
+                    },
+                    "CUT / MOVE",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            clipboardFile = file;
+                            clipboardMove = true;
+                            hideModal();
+                            toast("Cut " + file.getName());
+                            refreshCurrentView(false);
+                        }
+                    },
+                    p);
 
-        addActionPair(
-                "RENAME",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openRenameSheet(file);
-                    }
-                },
-                "DELETE",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openDeleteConfirmSheet(file);
-                    }
-                },
-                p);
+            addActionPair(
+                    "RENAME",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            openRenameSheet(file);
+                        }
+                    },
+                    "DELETE",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            openDeleteConfirmSheet(file);
+                        }
+                    },
+                    p);
+        }
 
-        modalBackdrop.setVisibility(View.VISIBLE);
+        showModal();
     }
 
     private void addActionPair(String labelA, View.OnClickListener onA,
@@ -1190,7 +1262,7 @@ public class MainActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        modalBackdrop.setVisibility(View.GONE);
+                        hideModal();
                     }
                 },
                 "SAVE",
@@ -1208,7 +1280,7 @@ public class MainActivity extends Activity {
                             return;
                         }
                         if (file.renameTo(dst)) {
-                            modalBackdrop.setVisibility(View.GONE);
+                            hideModal();
                             refreshCurrentView(true);
                         } else {
                             toast("Rename failed");
@@ -1216,7 +1288,7 @@ public class MainActivity extends Activity {
                     }
                 },
                 p);
-        modalBackdrop.setVisibility(View.VISIBLE);
+        showModal();
     }
 
     private void openDeleteConfirmSheet(final File file) {
@@ -1234,14 +1306,14 @@ public class MainActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        modalBackdrop.setVisibility(View.GONE);
+                        hideModal();
                     }
                 },
                 "DELETE",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        modalBackdrop.setVisibility(View.GONE);
+                        hideModal();
                         ioExecutor.execute(new Runnable() {
                             @Override
                             public void run() {
@@ -1261,7 +1333,7 @@ public class MainActivity extends Activity {
                     }
                 },
                 p);
-        modalBackdrop.setVisibility(View.VISIBLE);
+        showModal();
     }
 
     private void openCreateSheet() {
@@ -1308,7 +1380,7 @@ public class MainActivity extends Activity {
                     }
                 },
                 p);
-        modalBackdrop.setVisibility(View.VISIBLE);
+        showModal();
     }
 
     private void createEntry(String rawName, boolean isDir) {
@@ -1325,7 +1397,7 @@ public class MainActivity extends Activity {
         try {
             boolean ok = isDir ? target.mkdirs() : target.createNewFile();
             if (ok) {
-                modalBackdrop.setVisibility(View.GONE);
+                hideModal();
                 refreshCurrentView(true);
             } else {
                 toast("Creation failed");
@@ -1350,7 +1422,7 @@ public class MainActivity extends Activity {
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                modalBackdrop.setVisibility(View.GONE);
+                hideModal();
             }
         });
         head.addView(headTitle);
@@ -1435,7 +1507,7 @@ public class MainActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        modalBackdrop.setVisibility(View.GONE);
+                        hideModal();
                         if (hasStoragePermission()) {
                             launchSafPicker();
                         } else {
@@ -1444,7 +1516,7 @@ public class MainActivity extends Activity {
                     }
                 });
 
-        modalBackdrop.setVisibility(View.VISIBLE);
+        showModal();
     }
 
     private LinearLayout makeConfigRow(String label, BrutalistUi.Palette p) {
