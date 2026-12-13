@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave Gallery — Iteration 1</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F4F4F4;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      min-height: 100vh;
+      padding: 24px 20px 64px;
+      line-height: 1.45;
+    }
+
+    .page-header {
+      max-width: 1100px;
+      margin: 0 auto 28px;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .page-header p {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-top: 3px;
+    }
+
+    .jump-nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .jump-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 2px solid var(--fg);
+      padding: 6px 11px;
+    }
+
+    .jump-nav a:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .feed {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 38px;
+    }
+
+    .var-row {
+      display: grid;
+      grid-template-columns: 368px 1fr;
+      gap: 30px;
+      align-items: start;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 24px;
+    }
+
+    @media (max-width: 880px) {
+      .var-row { grid-template-columns: 1fr; }
+      .phone-wrap { display: flex; justify-content: center; }
+    }
+
+    /* PHONE SHELL (ZERO SHADOWS) */
+    .phone-wrap {
+      position: sticky;
+      top: 24px;
+    }
+
+    @media (max-width: 880px) {
+      .phone-wrap { position: static; }
+    }
+
+    .phone-frame {
+      width: 356px;
+      max-width: 100%;
+      height: 650px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      flex: 1;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phone-screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .status-bar {
+      height: 26px;
+      padding: 0 10px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .notif-toast {
+      position: absolute;
+      top: 30px;
+      left: 8px;
+      right: 8px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 3px solid var(--s-fg);
+      padding: 10px 11px;
+      z-index: 40;
+      transform: translateY(-150%);
+      transition: transform 0.16s linear;
+      pointer-events: none;
+    }
+
+    .notif-toast.show {
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .notif-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--s-fg);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .notif-ttl {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .notif-msg {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      margin-top: 3px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .app-bar {
+      padding: 12px 14px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-bottom: 3px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .app-bar > div {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .app-title {
+      font-family: var(--font-mono);
+      font-size: 1.18rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .app-sub {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .passive-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      padding: 3px 7px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      border-bottom: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: none;
+      border-right: 2px solid var(--s-fg);
+      padding: 7px 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .nav-label {
+      flex: 1;
+      min-width: 0;
+      padding: 0 10px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .view-toggle {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: none;
+      border-left: 2px solid var(--s-fg);
+      padding: 7px 9px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .view-toggle:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .search-row {
+      display: flex;
+      border-bottom: 2px solid var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .search-row input {
+      width: 100%;
+      border: none;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 7px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .search-row input::placeholder {
+      color: var(--s-fg);
+      opacity: 0.55;
+    }
+
+    .body-area {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 10px 10px 84px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* PHOTO GRID */
+    .media-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .thumb-tile {
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      aspect-ratio: 1 / 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+      min-width: 0;
+    }
+
+    .thumb-tile:hover {
+      outline: 2px solid var(--s-fg);
+      outline-offset: -4px;
+    }
+
+    .thumb-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .vid-pill {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.56rem;
+      font-weight: 900;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      padding: 1px 4px;
+      text-transform: uppercase;
+    }
+
+    .thumb-cap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      font-family: var(--font-mono);
+      font-size: 0.54rem;
+      font-weight: 900;
+      padding: 2px 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ALBUMS & LIST VIEW */
+    .album-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .album-card {
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .album-card:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .album-cover {
+      height: 92px;
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .album-meta {
+      padding: 7px 8px;
+      font-family: var(--font-mono);
+    }
+
+    .album-meta strong {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .album-meta small {
+      display: block;
+      font-size: 0.62rem;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+
+    .list-row {
+      width: 100%;
+      max-width: 100%;
+      border: 2px solid var(--s-fg);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .list-row:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .list-thumb {
+      width: 40px;
+      height: 40px;
+      border: 2px solid currentColor;
+      flex-shrink: 0;
+      overflow: hidden;
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .list-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .list-info strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 900;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .list-info small {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      opacity: 0.78;
+      margin-top: 2px;
+    }
+
+    .act-btn {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid currentColor;
+      background: transparent;
+      color: inherit;
+      padding: 4px 7px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* LIGHTBOX VIEWER OVERLAY */
+    .viewer-overlay {
+      position: absolute;
+      inset: 26px 0 0 0;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      display: none;
+      flex-direction: column;
+      z-index: 20;
+    }
+
+    .viewer-overlay.open {
+      display: flex;
+    }
+
+    .viewer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      flex-shrink: 0;
+    }
+
+    .viewer-title {
+      flex: 1;
+      min-width: 0;
+      padding: 0 10px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .viewer-canvas {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .viewer-frame {
+      width: 100%;
+      max-width: 280px;
+      aspect-ratio: 1 / 1;
+      border: 3px solid var(--s-inv-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .viewer-meta {
+      padding: 8px 12px;
+      border-top: 2px solid var(--s-fg);
+      border-bottom: 2px solid var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      overflow-wrap: anywhere;
+      flex-shrink: 0;
+    }
+
+    .viewer-actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      flex-shrink: 0;
+    }
+
+    .viewer-actions button {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: none;
+      border-right: 2px solid var(--s-fg);
+      padding: 10px 4px;
+      cursor: pointer;
+    }
+
+    .viewer-actions button:last-child {
+      border-right: none;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* FAB */
+    .fab-stack {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 15;
+    }
+
+    .fab-square {
+      width: 52px;
+      height: 52px;
+      border: 3px solid var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 1.55rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      z-index: 30;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .cfg-sheet {
+      width: 100%;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-top: 4px solid var(--s-fg);
+      padding: 14px;
+    }
+
+    .cfg-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 3px solid var(--s-fg);
+      padding-bottom: 8px;
+      margin-bottom: 4px;
+    }
+
+    .cfg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .cfg-btns {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .cfg-btn {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 4px 8px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .cfg-btn.active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* RIGHT-SIDE NOTES */
+    .notes-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .var-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .head-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-preview {
+      width: 32px;
+      height: 32px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      border: 2px solid var(--fg);
+      background: #FFFFFF;
+    }
+
+    .var-tag {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 4px 10px;
+    }
+
+    .demo-toggle-btn {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--bg);
+      color: var(--fg);
+      border: 2px solid var(--fg);
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+
+    .demo-toggle-btn:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .var-title {
+      font-family: var(--font-mono);
+      font-size: 1.2rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .var-desc {
+      font-size: 0.9rem;
+    }
+
+    .note-box {
+      border: 2px solid var(--fg);
+      padding: 10px 13px;
+      font-size: 0.87rem;
+    }
+
+    .note-box h4 {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--fg);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .note-box ul {
+      padding-left: 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      border: 1px solid var(--fg);
+      padding: 0 4px;
+      font-size: 0.85em;
+      overflow-wrap: anywhere;
+    }
+
+    pre.tree-code {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.45;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 10px 12px;
+      overflow-x: auto;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div>
+      <h1>Alienwave Gallery · Iteration 1</h1>
+      <p>Brutalist B&amp;W · Java + Gradle · Dependency-less &amp; Tiny · MediaStore Viewer</p>
+    </div>
+    <nav class="jump-nav" aria-label="Jump to section">
+      <a href="#assumptions">Assumptions</a>
+      <a href="#stack">Stack</a>
+      <a href="#plan">Plan</a>
+      <a href="#convention">Convention</a>
+    </nav>
+  </header>
+
+  <main class="feed">
+    <article class="var-row">
+      <!-- LEFT: PHONE SHELL -->
+      <div class="phone-wrap">
+        <div class="phone-frame">
+          <div class="phone-screen" id="phoneScreen">
+            <div class="status-bar">
+              <span>15:16</span>
+              <span>GAL · 84%</span>
+            </div>
+
+            <div class="notif-toast" id="notifToast" role="status">
+              <div class="notif-top">
+                <span>ALIENWAVE GALLERY</span>
+                <span id="toastTag">ACTION</span>
+              </div>
+              <div class="notif-ttl" id="toastTitle"></div>
+              <div class="notif-msg" id="toastMsg"></div>
+            </div>
+
+            <header class="app-bar">
+              <div>
+                <div class="app-title">GALLERY</div>
+                <div class="app-sub" id="appSub">ALL MEDIA · 9 ITEMS</div>
+              </div>
+              <span class="passive-tag" id="passiveTag">API 34</span>
+            </header>
+
+            <div class="nav-bar">
+              <button type="button" class="nav-btn" id="albumNavBtn">ALBUMS</button>
+              <span class="nav-label" id="navLabel">ALL MEDIA</span>
+              <button type="button" class="view-toggle" id="viewToggleBtn">LIST</button>
+            </div>
+
+            <div class="search-row">
+              <input type="text" id="filterInput" placeholder="FILTER ALBUM OR FILENAME..." />
+            </div>
+
+            <div class="body-area" id="bodyArea"></div>
+
+            <!-- FULLSCREEN MEDIA VIEWER -->
+            <div class="viewer-overlay" id="viewerOverlay">
+              <div class="viewer-top">
+                <button type="button" class="nav-btn" id="viewerCloseBtn">BACK</button>
+                <span class="viewer-title" id="viewerTitle">IMAGE</span>
+                <button type="button" class="view-toggle" id="viewerToneBtn">MONO</button>
+              </div>
+              <div class="viewer-canvas">
+                <div class="viewer-frame" id="viewerFrame"></div>
+              </div>
+              <div class="viewer-meta" id="viewerMeta"></div>
+              <div class="viewer-actions">
+                <button type="button" id="vShareBtn">SHARE</button>
+                <button type="button" id="vSetAsBtn">SET AS</button>
+                <button type="button" id="vExifBtn">EXIF</button>
+                <button type="button" id="vDelBtn">DELETE</button>
+              </div>
+            </div>
+
+            <div class="fab-stack">
+              <button class="fab-square" id="dollarBtn" type="button" aria-label="Open quick config">$</button>
+            </div>
+
+            <!-- $ CONFIG SHEET -->
+            <div class="modal-backdrop" id="cfgSheetWrap">
+              <div class="cfg-sheet" id="cfgMountSheet"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: ASSUMPTIONS, STACK, PLAN, CONVENTION -->
+      <div class="notes-col">
+        <div class="var-head-row">
+          <div class="head-left">
+            <img class="icon-preview" src="../icons/icon_gallery.png" alt="Gallery Icon" />
+            <span class="var-tag">Iteration 1 · Gallery</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="demo-toggle-btn" id="albumsPreviewBtn">Albums View</button>
+            <button type="button" class="demo-toggle-btn" id="invertPreviewBtn">Invert Screen</button>
+          </div>
+        </div>
+
+        <h2 class="var-title">Alienwave Gallery</h2>
+        <p class="var-desc">
+          Fast, dependency-less Android photo and video gallery (`alienwave_gallery`) using <code>MediaStore</code> queries, built-in <code>LruCache</code> thumbnails, Album/Grid/List views, and scoped-storage safe deletion.
+        </p>
+
+        <div class="note-box" id="assumptions">
+          <h4>Assumptions</h4>
+          <ul>
+            <li><strong>Scoped Storage &amp; Media Permissions (API 26–34):</strong> Targets <code>minSdk 26</code> and <code>targetSdk 34</code> strictly within Android's permission boundary. Requests <code>READ_MEDIA_IMAGES</code> and <code>READ_MEDIA_VIDEO</code> on Android 13+ (API 33+, including API 34 partial photo access), or <code>READ_EXTERNAL_STORAGE</code> on API 26–32. Deletions use <code>MediaStore.createDeleteRequest()</code> (API 30+) so the system confirms trash/delete safely without bypassing scoped storage.</li>
+            <li><strong>Zero Image-Loading Libraries:</strong> No Glide, Picasso, Coil, or Fresco. Thumbnails load asynchronously on a small fixed <code>ExecutorService</code> using <code>ContentResolver.loadThumbnail()</code> (API 29+) or <code>MediaStore.Images.Thumbnails</code> (API 26–28) + <code>BitmapFactory.Options.inSampleSize</code>, cached in <code>android.util.LruCache</code>.</li>
+            <li><strong>Brutalist Chrome, True Media:</strong> App chrome, grids, albums, and metadata sheets use strict `#000000` / `#FFFFFF` styling with zero rounded corners, while opened photos and videos render in natural color (with an optional viewer monochrome preview toggle).</li>
+            <li><strong>Video &amp; External Intents:</strong> Videos display duration badges in the grid and play inside an embedded <code>VideoView</code> or via standard <code>Intent.ACTION_VIEW</code> / <code>Intent.ACTION_SEND</code> / <code>Intent.ACTION_ATTACH_DATA</code> using <code>MediaStore</code> <code>content://</code> URIs directly (no custom <code>FileProvider</code> needed!).</li>
+            <li><strong>Square Pixel Icon &amp; Monorepo Convention:</strong> Integer-scaled square mipmaps (`48x48`–`192x192`) generated from <code>icons/icon_gallery.png</code>, auto-discovered by <code>settings.gradle</code>, sharing <code>gradle/alienwave-app.gradle</code> and unified release signing.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="stack">
+          <h4>Stack</h4>
+          <ul>
+            <li><strong>Language:</strong> Java 17 (Android bytecode target Java 11/17, zero Kotlin runtime).</li>
+            <li><strong>Build &amp; Shrinker:</strong> Gradle 8.9 (Groovy DSL) + Android Gradle Plugin 8.6.1 + R8 full mode (<code>minifyEnabled</code> + <code>shrinkResources</code>).</li>
+            <li><strong>Media &amp; UI APIs:</strong> <code>android.provider.MediaStore</code>, <code>android.content.ContentResolver</code>, <code>android.graphics.BitmapFactory</code>, <code>android.util.LruCache</code>, <code>android.media.ExifInterface</code>, <code>android.widget.VideoView</code>, and core <code>Activity</code> / <code>GridView</code> / <code>ListView</code>.</li>
+            <li><strong>Testing &amp; CI:</strong> Headless JVM unit tests (<code>./gradlew testReleaseUnitTest</code>), <code>lintRelease</code>, <code>apksigner verify</code>, GitHub Releases, and GitHub Pages.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="plan">
+          <h4>Plan</h4>
+          <ul>
+            <li><strong>Phase 1 · Scaffold <code>alienwave_gallery</code>:</strong> Create <code>app.properties</code> (<code>com.alienwave.gallery</code>), 1-line <code>build.gradle</code>, <code>AndroidManifest.xml</code> (API-scoped media permissions), and square mipmaps from <code>icons/icon_gallery.png</code>.</li>
+            <li><strong>Phase 2 · MediaStore Index &amp; Bitmap Cache:</strong> Implement <code>MediaIndexHelper.java</code> for querying images/videos, grouping buckets into albums, sorting/filtering, and formatting resolution/duration/EXIF, plus <code>ThumbLoader.java</code> with <code>LruCache</code> + <code>ExecutorService</code>.</li>
+            <li><strong>Phase 3 · Brutalist Grid, Albums &amp; Viewer:</strong> Implement <code>MainActivity.java</code> with 3-column thumbnail grid, 2-column Albums view, List view, search filter, <code>$</code> config sheet (View, Media type, Sort, Invert), and full-screen photo/video viewer (Share, Set As, EXIF, Scoped Delete).</li>
+            <li><strong>Phase 4 · Unit Tests &amp; Remote CI:</strong> Add JVM tests for album bucket grouping, media type filtering, sorting, duration formatting, and <code>inSampleSize</code> math; push to trigger <code>release.yml</code> and update the distribution page.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="convention">
+          <h4>Convention</h4>
+          <pre class="tree-code">/alienwave
+└── alienwave_gallery/
+    ├── app.properties
+    ├── build.gradle
+    └── src/
+        ├── main/
+        │   ├── AndroidManifest.xml
+        │   ├── java/com/alienwave/gallery/
+        │   │   ├── MainActivity.java
+        │   │   ├── BrutalistUi.java
+        │   │   ├── MediaIndexHelper.java
+        │   │   └── ThumbLoader.java
+        │   └── res/
+        │       ├── mipmap-{mdpi..xxxhdpi}/ic_launcher.png
+        │       └── values/
+        └── test/java/com/alienwave/gallery/</pre>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      const media = [
+        { id: 1, name: "IMG_20261213_0912.jpg", album: "Camera", type: "IMG", size: 2450120, w: 4032, h: 3024, date: "2026-12-13 09:12", dur: "", motif: "peaks" },
+        { id: 2, name: "IMG_20261212_1840.jpg", album: "Camera", type: "IMG", size: 1980400, w: 3024, h: 4032, date: "2026-12-12 18:40", dur: "", motif: "grid" },
+        { id: 3, name: "VID_20261212_1705.mp4", album: "Camera", type: "VID", size: 18420000, w: 1920, h: 1080, date: "2026-12-12 17:05", dur: "0:24", motif: "play" },
+        { id: 4, name: "shot_settings_v1.png", album: "Screenshots", type: "IMG", size: 184320, w: 1080, h: 2400, date: "2026-12-12 14:22", dur: "", motif: "bars" },
+        { id: 5, name: "shot_files_grid.png", album: "Screenshots", type: "IMG", size: 210400, w: 1080, h: 2400, date: "2026-12-13 10:55", dur: "", motif: "checker" },
+        { id: 6, name: "clip_scroll_test.mp4", album: "Screenshots", type: "VID", size: 6120000, w: 1080, h: 2400, date: "2026-12-13 11:02", dur: "0:09", motif: "play" },
+        { id: 7, name: "poster_brutalist.png", album: "Downloads", type: "IMG", size: 845100, w: 2048, h: 2048, date: "2026-12-11 21:15", dur: "", motif: "sun" },
+        { id: 8, name: "icon_sheet_24.png", album: "Downloads", type: "IMG", size: 12400, w: 512, h: 512, date: "2026-12-13 10:19", dur: "", motif: "grid" },
+        { id: 9, name: "scan_receipt.jpg", album: "Documents", type: "IMG", size: 642000, w: 1600, h: 2200, date: "2026-12-10 12:30", dur: "", motif: "bars" }
+      ];
+
+      const state = {
+        viewMode: "GRID",
+        mediaFilter: "ALL",
+        sortBy: "NEWEST",
+        album: "ALL MEDIA",
+        search: "",
+        inverted: false,
+        monoViewer: true,
+        activeItem: null
+      };
+
+      const phoneScreen = document.getElementById("phoneScreen");
+      const appSub = document.getElementById("appSub");
+      const passiveTag = document.getElementById("passiveTag");
+      const albumNavBtn = document.getElementById("albumNavBtn");
+      const navLabel = document.getElementById("navLabel");
+      const viewToggleBtn = document.getElementById("viewToggleBtn");
+      const filterInput = document.getElementById("filterInput");
+      const bodyArea = document.getElementById("bodyArea");
+      const dollarBtn = document.getElementById("dollarBtn");
+      const cfgSheetWrap = document.getElementById("cfgSheetWrap");
+      const cfgMountSheet = document.getElementById("cfgMountSheet");
+      const invertPreviewBtn = document.getElementById("invertPreviewBtn");
+      const albumsPreviewBtn = document.getElementById("albumsPreviewBtn");
+
+      const viewerOverlay = document.getElementById("viewerOverlay");
+      const viewerCloseBtn = document.getElementById("viewerCloseBtn");
+      const viewerTitle = document.getElementById("viewerTitle");
+      const viewerToneBtn = document.getElementById("viewerToneBtn");
+      const viewerFrame = document.getElementById("viewerFrame");
+      const viewerMeta = document.getElementById("viewerMeta");
+      const vShareBtn = document.getElementById("vShareBtn");
+      const vSetAsBtn = document.getElementById("vSetAsBtn");
+      const vExifBtn = document.getElementById("vExifBtn");
+      const vDelBtn = document.getElementById("vDelBtn");
+
+      const notifToast = document.getElementById("notifToast");
+      const toastTag = document.getElementById("toastTag");
+      const toastTitle = document.getElementById("toastTitle");
+      const toastMsg = document.getElementById("toastMsg");
+      let toastTimer = null;
+
+      function ping(tag, title, msg) {
+        toastTag.textContent = tag;
+        toastTitle.textContent = title;
+        toastMsg.textContent = msg;
+        notifToast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => notifToast.classList.remove("show"), 2600);
+      }
+
+      function fmtBytes(b) {
+        if (b < 1024) return b + " B";
+        if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
+        return (b / (1024 * 1024)).toFixed(1) + " MB";
+      }
+
+      function artSvg(motif, colorAccent) {
+        const fill = colorAccent ? "#1E1E1E" : "currentColor";
+        if (motif === "peaks") {
+          return '<svg class="thumb-svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect fill="none" stroke="currentColor" stroke-width="1" x="2" y="2" width="28" height="28"/><circle fill="' + fill + '" cx="10" cy="10" r="3"/><path fill="' + fill + '" d="M3 27l8-11 5 6 5-9 8 14H3z"/></svg>';
+        }
+        if (motif === "play") {
+          return '<svg class="thumb-svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect fill="none" stroke="currentColor" stroke-width="1" x="3" y="5" width="26" height="22"/><path fill="' + fill + '" d="M12 10l11 6-11 6V10z"/></svg>';
+        }
+        if (motif === "checker") {
+          return '<svg class="thumb-svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><path fill="' + fill + '" d="M4 4h8v8H4zm16 0h8v8h-8zm-8 8h8v8h-8zm-8 8h8v8H4zm16 0h8v8h-8z"/></svg>';
+        }
+        if (motif === "sun") {
+          return '<svg class="thumb-svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><circle fill="none" stroke="currentColor" stroke-width="2" cx="16" cy="16" r="7"/><path fill="' + fill + '" d="M15 2h2v4h-2zm0 24h2v4h-2zM2 15h4v2H2zm24 0h4v2h-4z"/></svg>';
+        }
+        if (motif === "bars") {
+          return '<svg class="thumb-svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><path fill="' + fill + '" d="M5 6h22v3H5zm0 6h14v3H5zm0 6h22v3H5zm0 6h10v3H5z"/></svg>';
+        }
+        return '<svg class="thumb-svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><path fill="' + fill + '" d="M4 4h24v2H4zm0 7h24v2H4zm0 7h24v2H4zm0 7h24v2H4zM4 4h2v24H4zm11 0h2v24h-2zm11 0h2v24h-2z"/></svg>';
+      }
+
+      function toggleInvert() {
+        state.inverted = !state.inverted;
+        phoneScreen.classList.toggle("inverted", state.inverted);
+        passiveTag.textContent = state.inverted ? "B/W" : "API 34";
+      }
+
+      invertPreviewBtn.onclick = toggleInvert;
+
+      albumNavBtn.onclick = function () {
+        if (state.viewMode === "ALBUMS") {
+          state.viewMode = "GRID";
+        } else {
+          state.viewMode = "ALBUMS";
+        }
+        render();
+      };
+
+      albumsPreviewBtn.onclick = function () {
+        state.viewMode = state.viewMode === "ALBUMS" ? "GRID" : "ALBUMS";
+        render();
+      };
+
+      viewToggleBtn.onclick = function () {
+        if (state.viewMode === "GRID") state.viewMode = "LIST";
+        else state.viewMode = "GRID";
+        render();
+      };
+
+      filterInput.addEventListener("input", e => {
+        state.search = e.target.value.trim().toLowerCase();
+        render();
+      });
+
+      function filteredMedia() {
+        let list = media.slice();
+        if (state.album !== "ALL MEDIA") {
+          list = list.filter(m => m.album === state.album);
+        }
+        if (state.mediaFilter !== "ALL") {
+          list = list.filter(m => m.type === state.mediaFilter);
+        }
+        if (state.search) {
+          list = list.filter(m => (m.name + " " + m.album).toLowerCase().includes(state.search));
+        }
+        list.sort((a, b) => {
+          if (state.sortBy === "SIZE") return b.size - a.size;
+          if (state.sortBy === "NAME") return a.name.localeCompare(b.name);
+          return b.date.localeCompare(a.date);
+        });
+        return list;
+      }
+
+      function openViewer(item) {
+        state.activeItem = item;
+        viewerTitle.textContent = item.name;
+        viewerToneBtn.textContent = state.monoViewer ? "MONO" : "COLOR";
+        viewerFrame.innerHTML = artSvg(item.motif, !state.monoViewer);
+        viewerMeta.textContent = item.album + " · " + item.w + "x" + item.h + " · " + fmtBytes(item.size) + " · " + item.date + (item.dur ? " · " + item.dur : "");
+        viewerOverlay.classList.add("open");
+      }
+
+      viewerCloseBtn.onclick = () => viewerOverlay.classList.remove("open");
+      viewerToneBtn.onclick = () => {
+        state.monoViewer = !state.monoViewer;
+        if (state.activeItem) openViewer(state.activeItem);
+      };
+      vShareBtn.onclick = () => state.activeItem && ping("ACTION_SEND", state.activeItem.name, "Shared MediaStore content:// URI");
+      vSetAsBtn.onclick = () => state.activeItem && ping("ACTION_ATTACH_DATA", state.activeItem.name, "Set wallpaper or contact image");
+      vExifBtn.onclick = () => state.activeItem && ping("EXIF", state.activeItem.w + "x" + state.activeItem.h, "ExifInterface metadata inspected");
+      vDelBtn.onclick = () => {
+        if (!state.activeItem) return;
+        const idx = media.indexOf(state.activeItem);
+        if (idx >= 0) media.splice(idx, 1);
+        ping("CREATE_DELETE_REQUEST", state.activeItem.name, "Deleted via Scoped Storage prompt");
+        viewerOverlay.classList.remove("open");
+        state.activeItem = null;
+        render();
+      };
+
+      function render() {
+        const items = filteredMedia();
+        navLabel.textContent = state.viewMode === "ALBUMS" ? "ALBUM BUCKETS" : state.album;
+        albumNavBtn.textContent = state.viewMode === "ALBUMS" ? "MEDIA" : "ALBUMS";
+        viewToggleBtn.textContent = state.viewMode === "LIST" ? "GRID" : "LIST";
+        albumsPreviewBtn.textContent = state.viewMode === "ALBUMS" ? "Grid View" : "Albums View";
+        appSub.textContent = items.length + (items.length === 1 ? " ITEM" : " ITEMS") + " · " + state.viewMode + " · " + state.mediaFilter;
+
+        if (state.viewMode === "ALBUMS") {
+          const buckets = {};
+          media.forEach(m => {
+            if (!buckets[m.album]) buckets[m.album] = [];
+            buckets[m.album].push(m);
+          });
+          const names = Object.keys(buckets).filter(a => !state.search || a.toLowerCase().includes(state.search));
+          const cards = [
+            { name: "ALL MEDIA", count: media.length, cover: media[0] ? media[0].motif : "grid" }
+          ].concat(names.map(n => ({ name: n, count: buckets[n].length, cover: buckets[n][0].motif })));
+
+          bodyArea.innerHTML = '<div class="album-grid">' + cards.map(c => `
+            <div class="album-card" data-album="${c.name}">
+              <div class="album-cover">${artSvg(c.cover, false)}</div>
+              <div class="album-meta">
+                <strong>${c.name}</strong>
+                <small>${c.count} ${c.count === 1 ? "ITEM" : "ITEMS"}</small>
+              </div>
+            </div>
+          `).join("") + '</div>';
+
+          bodyArea.querySelectorAll("[data-album]").forEach(el => {
+            el.onclick = () => {
+              state.album = el.getAttribute("data-album");
+              state.viewMode = "GRID";
+              render();
+            };
+          });
+          return;
+        }
+
+        if (items.length === 0) {
+          bodyArea.innerHTML = '<div style="margin:auto;font-family:var(--font-mono);font-size:0.84rem;font-weight:700;text-align:center;">No matching media</div>';
+          return;
+        }
+
+        if (state.viewMode === "LIST") {
+          bodyArea.innerHTML = items.map((m, idx) => `
+            <div class="list-row" data-idx="${idx}">
+              <div class="list-thumb">${artSvg(m.motif, false)}</div>
+              <div class="list-info">
+                <strong>${m.name}</strong>
+                <small>${m.album} · ${m.w}x${m.h} · ${fmtBytes(m.size)}</small>
+              </div>
+              <button type="button" class="act-btn">${m.type}</button>
+            </div>
+          `).join("");
+        } else {
+          bodyArea.innerHTML = '<div class="media-grid">' + items.map((m, idx) => `
+            <div class="thumb-tile" data-idx="${idx}">
+              ${m.type === "VID" ? '<span class="vid-pill">VID ' + m.dur + '</span>' : ""}
+              ${artSvg(m.motif, false)}
+              <span class="thumb-cap">${m.name}</span>
+            </div>
+          `).join("") + '</div>';
+        }
+
+        bodyArea.querySelectorAll("[data-idx]").forEach(el => {
+          el.onclick = () => openViewer(items[Number(el.getAttribute("data-idx"))]);
+        });
+      }
+
+      function renderConfig() {
+        cfgMountSheet.innerHTML = `
+          <div class="cfg-head">
+            <span>$ CONFIG</span>
+            <button type="button" class="cfg-btn" data-act="close">X</button>
+          </div>
+          <div class="cfg-row">
+            <span>VIEW</span>
+            <div class="cfg-btns">
+              ${["GRID", "ALBUMS", "LIST"].map(v => `<button type="button" class="cfg-btn ${state.viewMode === v ? "active" : ""}" data-view="${v}">${v}</button>`).join("")}
+            </div>
+          </div>
+          <div class="cfg-row">
+            <span>MEDIA</span>
+            <div class="cfg-btns">
+              ${["ALL", "IMG", "VID"].map(f => `<button type="button" class="cfg-btn ${state.mediaFilter === f ? "active" : ""}" data-mfilter="${f}">${f}</button>`).join("")}
+            </div>
+          </div>
+          <div class="cfg-row">
+            <span>SORT</span>
+            <div class="cfg-btns">
+              ${["NEWEST", "SIZE", "NAME"].map(s => `<button type="button" class="cfg-btn ${state.sortBy === s ? "active" : ""}" data-sort="${s}">${s}</button>`).join("")}
+            </div>
+          </div>
+          <div class="cfg-row">
+            <span>INVERT</span>
+            <button type="button" class="cfg-btn ${state.inverted ? "active" : ""}" data-act="invert">${state.inverted ? "B/W" : "W/B"}</button>
+          </div>
+        `;
+
+        cfgMountSheet.querySelector('[data-act="close"]').onclick = () => cfgSheetWrap.classList.remove("open");
+        cfgMountSheet.querySelectorAll("[data-view]").forEach(b => {
+          b.onclick = () => {
+            state.viewMode = b.getAttribute("data-view");
+            render();
+            renderConfig();
+          };
+        });
+        cfgMountSheet.querySelectorAll("[data-mfilter]").forEach(b => {
+          b.onclick = () => {
+            state.mediaFilter = b.getAttribute("data-mfilter");
+            render();
+            renderConfig();
+          };
+        });
+        cfgMountSheet.querySelectorAll("[data-sort]").forEach(b => {
+          b.onclick = () => {
+            state.sortBy = b.getAttribute("data-sort");
+            render();
+            renderConfig();
+          };
+        });
+        cfgMountSheet.querySelector('[data-act="invert"]').onclick = () => {
+          toggleInvert();
+          renderConfig();
+        };
+      }
+
+      dollarBtn.onclick = () => {
+        renderConfig();
+        cfgSheetWrap.classList.add("open");
+      };
+
+      cfgSheetWrap.onclick = e => {
+        if (e.target === cfgSheetWrap) cfgSheetWrap.classList.remove("open");
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>
