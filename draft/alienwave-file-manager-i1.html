@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave File Manager — Iteration 1</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F4F4F4;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      min-height: 100vh;
+      padding: 24px 20px 64px;
+      line-height: 1.45;
+    }
+
+    .page-header {
+      max-width: 1100px;
+      margin: 0 auto 28px;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .page-header p {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-top: 3px;
+    }
+
+    .jump-nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .jump-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 2px solid var(--fg);
+      padding: 6px 11px;
+    }
+
+    .jump-nav a:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .feed {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 38px;
+    }
+
+    .var-row {
+      display: grid;
+      grid-template-columns: 368px 1fr;
+      gap: 30px;
+      align-items: start;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 24px;
+    }
+
+    @media (max-width: 880px) {
+      .var-row { grid-template-columns: 1fr; }
+      .phone-wrap { display: flex; justify-content: center; }
+    }
+
+    /* PHONE SHELL (ZERO SHADOWS) */
+    .phone-wrap {
+      position: sticky;
+      top: 24px;
+    }
+
+    @media (max-width: 880px) {
+      .phone-wrap { position: static; }
+    }
+
+    .phone-frame {
+      width: 356px;
+      max-width: 100%;
+      height: 650px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      flex: 1;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phone-screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .status-bar {
+      height: 26px;
+      padding: 0 10px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .notif-toast {
+      position: absolute;
+      top: 30px;
+      left: 8px;
+      right: 8px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 3px solid var(--s-fg);
+      padding: 10px 11px;
+      z-index: 40;
+      transform: translateY(-150%);
+      transition: transform 0.16s linear;
+      pointer-events: none;
+    }
+
+    .notif-toast.show {
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .notif-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--s-fg);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .notif-ttl {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .notif-msg {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      margin-top: 3px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .app-bar {
+      padding: 12px 14px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-bottom: 3px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .app-bar > div {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .app-title {
+      font-family: var(--font-mono);
+      font-size: 1.18rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .app-sub {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .passive-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      padding: 3px 7px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .path-bar {
+      display: flex;
+      align-items: center;
+      border-bottom: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      flex-shrink: 0;
+    }
+
+    .up-btn {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: none;
+      border-right: 2px solid var(--s-fg);
+      padding: 7px 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .up-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .path-text {
+      flex: 1;
+      min-width: 0;
+      padding: 0 10px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .view-toggle {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: none;
+      border-left: 2px solid var(--s-fg);
+      padding: 7px 9px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .view-toggle:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .search-row {
+      display: flex;
+      border-bottom: 2px solid var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .search-row input {
+      width: 100%;
+      border: none;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 7px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .search-row input::placeholder {
+      color: var(--s-fg);
+      opacity: 0.55;
+    }
+
+    .body-area {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 10px 10px 136px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .file-row {
+      width: 100%;
+      max-width: 100%;
+      border: 2px solid var(--s-fg);
+      padding: 9px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .file-row:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .file-row:hover .type-badge {
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-color: var(--s-bg);
+    }
+
+    .file-row:hover .act-btn {
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-color: var(--s-bg);
+    }
+
+    .type-badge {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      padding: 3px 5px;
+      flex-shrink: 0;
+      min-width: 38px;
+      text-align: center;
+    }
+
+    .type-badge.dir {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .file-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .file-info strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 900;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .file-info small {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      opacity: 0.78;
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+
+    .act-btn {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 4px 7px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* ICON GRID VIEW */
+    .icon-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-tile {
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      text-align: center;
+      min-width: 0;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .icon-tile:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .icon-tile:hover .tile-act {
+      border-color: var(--s-bg);
+      color: var(--s-bg);
+    }
+
+    .tile-act {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      font-weight: 900;
+      border: 1px solid var(--s-fg);
+      background: transparent;
+      color: var(--s-fg);
+      padding: 0 4px;
+      line-height: 1.3;
+      cursor: pointer;
+    }
+
+    .glyph-svg {
+      width: 32px;
+      height: 32px;
+      display: block;
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+
+    .tile-name {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 900;
+      line-height: 1.2;
+      width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .tile-meta {
+      font-family: var(--font-mono);
+      font-size: 0.58rem;
+      opacity: 0.78;
+      text-transform: uppercase;
+    }
+
+    .storage-strip {
+      width: 100%;
+      max-width: 100%;
+      border: 2px solid var(--s-fg);
+      padding: 8px 10px;
+      flex-shrink: 0;
+    }
+
+    .storage-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+
+    .meter-bar {
+      height: 10px;
+      border: 2px solid var(--s-fg);
+      display: flex;
+    }
+
+    .meter-fill {
+      background: var(--s-fg);
+      height: 100%;
+    }
+
+    /* STACKED RIGHT-BOTTOM FAB COLUMN: '$' ABOVE '+' */
+    .fab-stack {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 15;
+    }
+
+    .fab-square {
+      width: 52px;
+      height: 52px;
+      border: 3px solid var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 1.65rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .fab-dollar {
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .fab-plus {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      z-index: 25;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .cfg-sheet,
+    .add-sheet {
+      width: 100%;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-top: 4px solid var(--s-fg);
+      padding: 14px;
+    }
+
+    .cfg-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 3px solid var(--s-fg);
+      padding-bottom: 8px;
+      margin-bottom: 4px;
+    }
+
+    .cfg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .cfg-btns {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .cfg-btn {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 4px 8px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .cfg-btn.active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .add-sheet {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .add-sheet strong {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      text-transform: uppercase;
+    }
+
+    .add-sheet input {
+      width: 100%;
+      padding: 9px;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    .sheet-btns {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sheet-btns button {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      padding: 7px 10px;
+      cursor: pointer;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    /* RIGHT-SIDE NOTES */
+    .notes-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .var-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .head-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-preview {
+      width: 32px;
+      height: 32px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      border: 2px solid var(--fg);
+      background: #FFFFFF;
+    }
+
+    .var-tag {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 4px 10px;
+    }
+
+    .demo-toggle-btn {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--bg);
+      color: var(--fg);
+      border: 2px solid var(--fg);
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+
+    .demo-toggle-btn:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .var-title {
+      font-family: var(--font-mono);
+      font-size: 1.2rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .var-desc {
+      font-size: 0.9rem;
+    }
+
+    .note-box {
+      border: 2px solid var(--fg);
+      padding: 10px 13px;
+      font-size: 0.87rem;
+    }
+
+    .note-box h4 {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--fg);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .note-box ul {
+      padding-left: 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      border: 1px solid var(--fg);
+      padding: 0 4px;
+      font-size: 0.85em;
+      overflow-wrap: anywhere;
+    }
+
+    pre.tree-code {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.45;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 10px 12px;
+      overflow-x: auto;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div>
+      <h1>Alienwave File Manager · Iteration 1</h1>
+      <p>Brutalist B&amp;W · Java + Gradle · Dependency-less &amp; Tiny · Storage Browser</p>
+    </div>
+    <nav class="jump-nav" aria-label="Jump to section">
+      <a href="#assumptions">Assumptions</a>
+      <a href="#stack">Stack</a>
+      <a href="#plan">Plan</a>
+      <a href="#convention">Convention</a>
+    </nav>
+  </header>
+
+  <main class="feed">
+    <article class="var-row">
+      <!-- LEFT: PHONE SHELL -->
+      <div class="phone-wrap">
+        <div class="phone-frame">
+          <div class="phone-screen" id="phoneScreen">
+            <div class="status-bar">
+              <span>10:47</span>
+              <span>FILE · 84%</span>
+            </div>
+
+            <div class="notif-toast" id="notifToast" role="status">
+              <div class="notif-top">
+                <span>ALIENWAVE FILES</span>
+                <span id="toastTag">ACTION</span>
+              </div>
+              <div class="notif-ttl" id="toastTitle"></div>
+              <div class="notif-msg" id="toastMsg"></div>
+            </div>
+
+            <header class="app-bar">
+              <div>
+                <div class="app-title">FILES</div>
+                <div class="app-sub" id="appSub">INTERNAL STORAGE</div>
+              </div>
+              <span class="passive-tag" id="passiveTag">API 34</span>
+            </header>
+
+            <div class="path-bar">
+              <button type="button" class="up-btn" id="upBtn">UP</button>
+              <span class="path-text" id="pathText">/storage/emulated/0</span>
+              <button type="button" class="view-toggle" id="viewToggleBtn">ICON</button>
+            </div>
+
+            <div class="search-row">
+              <input type="text" id="filterInput" placeholder="FILTER CURRENT FOLDER..." />
+            </div>
+
+            <div class="body-area" id="bodyArea"></div>
+
+            <div class="fab-stack">
+              <button class="fab-square fab-dollar" id="dollarBtn" type="button" aria-label="Open quick config">$</button>
+              <button class="fab-square fab-plus" id="plusBtn" type="button" aria-label="Create file or folder">+</button>
+            </div>
+
+            <!-- $ CONFIG SHEET -->
+            <div class="modal-backdrop" id="cfgSheetWrap">
+              <div class="cfg-sheet" id="cfgMountSheet"></div>
+            </div>
+
+            <!-- + CREATE SHEET -->
+            <div class="modal-backdrop" id="addModal">
+              <form class="add-sheet" id="addForm">
+                <strong>NEW FILE OR FOLDER</strong>
+                <input type="text" id="addNameInput" placeholder="E.G. notes.txt OR Archive" maxlength="64" required />
+                <div class="sheet-btns">
+                  <button type="button" id="addCancelBtn" style="background:var(--s-bg);color:var(--s-fg);">CANCEL</button>
+                  <button type="button" id="addFileBtn" style="background:var(--s-bg);color:var(--s-fg);">NEW FILE</button>
+                  <button type="submit" style="background:var(--s-inv-bg);color:var(--s-inv-fg);">NEW DIR</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- FILE ACTION SHEET -->
+            <div class="modal-backdrop" id="fileSheetWrap">
+              <div class="cfg-sheet" id="fileSheet"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: ASSUMPTIONS, STACK, PLAN, CONVENTION -->
+      <div class="notes-col">
+        <div class="var-head-row">
+          <div class="head-left">
+            <img class="icon-preview" src="../icons/icon_files.png" alt="File Manager Icon" />
+            <span class="var-tag">Iteration 1 · File Manager</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="demo-toggle-btn" id="viewModePreviewBtn">Icon View</button>
+            <button type="button" class="demo-toggle-btn" id="invertPreviewBtn">Invert Screen</button>
+          </div>
+        </div>
+
+        <h2 class="var-title">Alienwave File Manager</h2>
+        <p class="var-desc">
+          Minimal black-and-white Android file manager (`alienwave_file_manager`) built around direct storage traversal, fast file operations, and safe URI sharing with zero external libraries.
+        </p>
+
+        <div class="note-box" id="assumptions">
+          <h4>Assumptions</h4>
+          <ul>
+            <li><strong>Android Storage Permission Model:</strong> Targets <code>minSdk 26</code> and <code>targetSdk 34</code>. On Android 11+ (API 30+), full shared storage access uses <code>MANAGE_EXTERNAL_STORAGE</code> granted by the user via <code>Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION</code>; on API 26–29 it uses <code>READ_EXTERNAL_STORAGE</code> and <code>WRITE_EXTERNAL_STORAGE</code>. If broad access is declined, it falls back cleanly to Storage Access Framework (<code>Intent.ACTION_OPEN_DOCUMENT_TREE</code> + <code>DocumentsContract</code>) without bypassing Android's sandbox.</li>
+            <li><strong>Zero-Dependency File Sharing (No AndroidX <code>FileProvider</code>):</strong> Because Android 7.0+ blocks <code>file://</code> URIs in cross-app intents (<code>FileUriExposedException</code>) and we use zero AndroidX libraries, the app includes a tiny (~60-line) custom read-only <code>ContentProvider</code> backed by <code>ParcelFileDescriptor.open()</code> and <code>MimeTypeMap</code> so opening or sharing any file works natively.</li>
+            <li><strong>Core Operations Only in v1:</strong> Browse directories in List or 3-column Icon Grid view, filter, sort (Name, Size, Date), toggle hidden dotfiles, create directory or empty file, copy, move, rename, delete (with confirmation), inspect metadata (size, path, permissions, modified time), and open/share via system intents.</li>
+            <li><strong>Zero Third-Party Dependencies:</strong> No AndroidX, AppCompat, Material Components, RecyclerView, Kotlin stdlib, or DocumentFile wrappers. Built on core <code>Activity</code>, <code>ListView</code> / <code>LinearLayout</code>, <code>java.io.File</code>, and <code>StatFs</code> to keep the release APK under ~35 KB.</li>
+            <li><strong>Square Pixel Icon &amp; Monorepo Convention:</strong> Uses exact integer-scaled square mipmaps (`48x48`–`192x192`) generated from <code>icons/icon_files.png</code> (matching <code>alienwave_settings</code>), discovered automatically by root <code>settings.gradle</code>, signed with the shared keystore or developer key fallback, and tested remotely in GitHub Actions.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="stack">
+          <h4>Stack</h4>
+          <ul>
+            <li><strong>Language:</strong> Java 17 (Android bytecode target Java 11/17, zero Kotlin runtime).</li>
+            <li><strong>Build &amp; Shrinker:</strong> Gradle 8.9 (Groovy DSL) + Android Gradle Plugin 8.6.1 + R8 full mode (<code>minifyEnabled</code> + <code>shrinkResources</code>).</li>
+            <li><strong>Storage &amp; UI APIs:</strong> <code>java.io.File</code>, <code>android.os.Environment</code>, <code>android.os.StatFs</code>, <code>android.provider.DocumentsContract</code>, <code>android.content.ContentProvider</code>, <code>android.webkit.MimeTypeMap</code>, and core <code>android.app.Activity</code> / <code>android.widget.*</code>.</li>
+            <li><strong>Testing &amp; CI:</strong> Headless JVM unit tests (<code>./gradlew testReleaseUnitTest</code>), <code>lintRelease</code>, <code>apksigner verify</code>, GitHub Releases, and GitHub Pages.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="plan">
+          <h4>Plan</h4>
+          <ul>
+            <li><strong>Phase 1 · Scaffold <code>alienwave_file_manager</code>:</strong> Create <code>app.properties</code> (<code>com.alienwave.file_manager</code>), 1-line <code>build.gradle</code>, <code>AndroidManifest.xml</code> (storage permissions + custom <code>FileShareProvider</code>), and square mipmaps from <code>icons/icon_files.png</code>.</li>
+            <li><strong>Phase 2 · Storage Engine &amp; Safe Ops:</strong> Implement <code>FileOpsHelper.java</code> for sorting, filtering, hidden-file handling, recursive copy/move/delete, byte formatting, MIME resolution, and <code>StatFs</code> capacity stats, plus <code>FileShareProvider.java</code> for safe <code>content://</code> viewing/sharing.</li>
+            <li><strong>Phase 3 · Brutalist UI &amp; Navigation:</strong> Implement <code>MainActivity.java</code> with breadcrumb UP navigation, List and Icon Grid view modes, search filter, <code>$</code> config sheet (View mode, Invert, Hidden dotfiles, Sort mode, All-Files Access prompt), <code>+</code> create dir/file dialog, and file action sheet (Open, Share, Copy/Paste, Move, Rename, Delete, Info).</li>
+            <li><strong>Phase 4 · Unit Tests &amp; Remote CI:</strong> Add JVM unit tests for sorting, hidden filtering, path traversal/parent resolution, MIME lookup, and size formatting; push to trigger <code>release.yml</code> and publish <code>alienwave_file_manager</code> to the distribution page.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="convention">
+          <h4>Convention</h4>
+          <pre class="tree-code">/alienwave
+└── alienwave_file_manager/
+    ├── app.properties
+    ├── build.gradle
+    └── src/
+        ├── main/
+        │   ├── AndroidManifest.xml
+        │   ├── java/com/alienwave/file_manager/
+        │   │   ├── MainActivity.java
+        │   │   ├── BrutalistUi.java
+        │   │   ├── FileOpsHelper.java
+        │   │   └── FileShareProvider.java
+        │   └── res/
+        │       ├── mipmap-{mdpi..xxxhdpi}/ic_launcher.png
+        │       └── values/
+        └── test/java/com/alienwave/file_manager/</pre>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      const fs = {
+        "/storage/emulated/0": [
+          { name: "Download", dir: true, size: 0, mtime: 1734060000 },
+          { name: "DCIM", dir: true, size: 0, mtime: 1734052000 },
+          { name: "Documents", dir: true, size: 0, mtime: 1734040000 },
+          { name: "Music", dir: true, size: 0, mtime: 1733990000 },
+          { name: ".nomedia", dir: false, size: 0, mtime: 1733900000 },
+          { name: ".alienwave_cache", dir: true, size: 0, mtime: 1733800000 },
+          { name: "readme.txt", dir: false, size: 1420, mtime: 1734061000 }
+        ],
+        "/storage/emulated/0/Download": [
+          { name: "alienwave_settings-v0.1.2.apk", dir: false, size: 25484, mtime: 1734062000 },
+          { name: "manifest.json", dir: false, size: 402, mtime: 1734061800 },
+          { name: "notes_2026.md", dir: false, size: 3840, mtime: 1734050000 }
+        ],
+        "/storage/emulated/0/DCIM": [
+          { name: "Camera", dir: true, size: 0, mtime: 1734051000 },
+          { name: "Screenshots", dir: true, size: 0, mtime: 1734059000 }
+        ],
+        "/storage/emulated/0/DCIM/Camera": [
+          { name: "IMG_20261213_0912.jpg", dir: false, size: 2450120, mtime: 1734051000 }
+        ],
+        "/storage/emulated/0/DCIM/Screenshots": [
+          { name: "shot_settings.png", dir: false, size: 184320, mtime: 1734059000 }
+        ],
+        "/storage/emulated/0/Documents": [
+          { name: "todo.txt", dir: false, size: 612, mtime: 1734040000 },
+          { name: "key_backup.txt", dir: false, size: 1280, mtime: 1734030000 }
+        ],
+        "/storage/emulated/0/Music": [],
+        "/storage/emulated/0/.alienwave_cache": [
+          { name: "index.db", dir: false, size: 4096, mtime: 1733800000 }
+        ]
+      };
+
+      const state = {
+        cwd: "/storage/emulated/0",
+        filter: "",
+        inverted: false,
+        viewMode: "ICON",
+        showHidden: false,
+        sortBy: "NAME",
+        allFilesGranted: true,
+        clipboard: null
+      };
+
+      const phoneScreen = document.getElementById("phoneScreen");
+      const appSub = document.getElementById("appSub");
+      const passiveTag = document.getElementById("passiveTag");
+      const upBtn = document.getElementById("upBtn");
+      const pathText = document.getElementById("pathText");
+      const viewToggleBtn = document.getElementById("viewToggleBtn");
+      const filterInput = document.getElementById("filterInput");
+      const bodyArea = document.getElementById("bodyArea");
+      const dollarBtn = document.getElementById("dollarBtn");
+      const plusBtn = document.getElementById("plusBtn");
+      const cfgSheetWrap = document.getElementById("cfgSheetWrap");
+      const cfgMountSheet = document.getElementById("cfgMountSheet");
+      const addModal = document.getElementById("addModal");
+      const addForm = document.getElementById("addForm");
+      const addNameInput = document.getElementById("addNameInput");
+      const addCancelBtn = document.getElementById("addCancelBtn");
+      const addFileBtn = document.getElementById("addFileBtn");
+      const fileSheetWrap = document.getElementById("fileSheetWrap");
+      const fileSheet = document.getElementById("fileSheet");
+      const invertPreviewBtn = document.getElementById("invertPreviewBtn");
+      const viewModePreviewBtn = document.getElementById("viewModePreviewBtn");
+
+      const notifToast = document.getElementById("notifToast");
+      const toastTag = document.getElementById("toastTag");
+      const toastTitle = document.getElementById("toastTitle");
+      const toastMsg = document.getElementById("toastMsg");
+      let toastTimer = null;
+
+      function ping(tag, title, msg) {
+        toastTag.textContent = tag;
+        toastTitle.textContent = title;
+        toastMsg.textContent = msg;
+        notifToast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => notifToast.classList.remove("show"), 2600);
+      }
+
+      function fmtBytes(b) {
+        if (b < 1024) return b + " B";
+        if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
+        return (b / (1024 * 1024)).toFixed(1) + " MB";
+      }
+
+      function toggleInvert() {
+        state.inverted = !state.inverted;
+        phoneScreen.classList.toggle("inverted", state.inverted);
+        passiveTag.textContent = state.inverted ? "B/W" : "API 34";
+      }
+
+      function toggleViewMode() {
+        state.viewMode = state.viewMode === "ICON" ? "LIST" : "ICON";
+        render();
+      }
+
+      function pixelGlyph(item) {
+        if (item.dir) {
+          return '<svg class="glyph-svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="currentColor" d="M1 3h5l2 2h7v9H1V3zm1 2v8h12V6H7.2L5.2 4H2v1z"/><rect fill="currentColor" x="3" y="7" width="10" height="1"/></svg>';
+        }
+        const n = item.name.toLowerCase();
+        if (n.endsWith(".apk")) {
+          return '<svg class="glyph-svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="currentColor" d="M2 2h12v12H2V2zm1 1v10h10V3H3zm2 2h6v2H5V5zm2 3h2v4H7V8z"/></svg>';
+        }
+        if (n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg")) {
+          return '<svg class="glyph-svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="currentColor" d="M2 2h12v12H2V2zm1 1v10h10V3H3zm2 2h2v2H5V5zm-1 6l3-3 2 2 2-3 2 4H4z"/></svg>';
+        }
+        return '<svg class="glyph-svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="currentColor" d="M3 1h7l3 3v11H3V1zm1 1v12h8V5H9V2H4zm6 .4V4h1.6L10 2.4zM5 7h6v1H5V7zm0 2h6v1H5V9zm0 2h4v1H5v-1z"/></svg>';
+      }
+
+      invertPreviewBtn.onclick = toggleInvert;
+      viewToggleBtn.onclick = toggleViewMode;
+      viewModePreviewBtn.onclick = toggleViewMode;
+
+      upBtn.onclick = function () {
+        if (state.cwd === "/storage/emulated/0") return;
+        const idx = state.cwd.lastIndexOf("/");
+        if (idx > 0) {
+          state.cwd = state.cwd.slice(0, idx);
+          state.filter = "";
+          filterInput.value = "";
+          render();
+        }
+      };
+
+      filterInput.addEventListener("input", e => {
+        state.filter = e.target.value.trim().toLowerCase();
+        render();
+      });
+
+      function openFileActions(item) {
+        const fullPath = state.cwd + "/" + item.name;
+        fileSheet.innerHTML = `
+          <div class="cfg-head">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.name}</span>
+            <button type="button" class="cfg-btn" data-act="close">X</button>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:0.68rem;padding:6px 0;overflow-wrap:anywhere;">
+            ${fullPath} · ${item.dir ? "DIR" : fmtBytes(item.size)}
+          </div>
+          <div class="action-grid">
+            <button type="button" class="cfg-btn" data-act="open">${item.dir ? "OPEN DIR" : "VIEW INTENT"}</button>
+            <button type="button" class="cfg-btn" data-act="share">SHARE URI</button>
+            <button type="button" class="cfg-btn" data-act="copy">COPY</button>
+            <button type="button" class="cfg-btn" data-act="move">CUT / MOVE</button>
+            <button type="button" class="cfg-btn" data-act="rename">RENAME</button>
+            <button type="button" class="cfg-btn active" data-act="delete">DELETE</button>
+          </div>
+        `;
+
+        fileSheet.querySelector('[data-act="close"]').onclick = () => fileSheetWrap.classList.remove("open");
+
+        fileSheet.querySelector('[data-act="open"]').onclick = () => {
+          fileSheetWrap.classList.remove("open");
+          if (item.dir) {
+            state.cwd = fullPath;
+            render();
+          } else {
+            ping("ACTION_VIEW", item.name, "Opened via content:// FileShareProvider");
+          }
+        };
+
+        fileSheet.querySelector('[data-act="share"]').onclick = () => {
+          fileSheetWrap.classList.remove("open");
+          ping("ACTION_SEND", item.name, "Granted FLAG_GRANT_READ_URI_PERMISSION");
+        };
+
+        fileSheet.querySelector('[data-act="copy"]').onclick = () => {
+          state.clipboard = { mode: "COPY", fromDir: state.cwd, item: { ...item } };
+          fileSheetWrap.classList.remove("open");
+          ping("CLIPBOARD", "COPIED", item.name + " ready to paste via $");
+          render();
+        };
+
+        fileSheet.querySelector('[data-act="move"]').onclick = () => {
+          state.clipboard = { mode: "MOVE", fromDir: state.cwd, item: { ...item } };
+          fileSheetWrap.classList.remove("open");
+          ping("CLIPBOARD", "CUT", item.name + " ready to move via $");
+          render();
+        };
+
+        fileSheet.querySelector('[data-act="rename"]').onclick = () => {
+          const nextName = item.name.includes(".")
+            ? item.name.replace(".", "_v2.")
+            : item.name + "_v2";
+          item.name = nextName;
+          if (item.dir) {
+            const oldKey = fullPath;
+            const newKey = state.cwd + "/" + nextName;
+            fs[newKey] = fs[oldKey] || [];
+            delete fs[oldKey];
+          }
+          fileSheetWrap.classList.remove("open");
+          ping("RENAME", nextName, "File.renameTo() succeeded");
+          render();
+        };
+
+        fileSheet.querySelector('[data-act="delete"]').onclick = () => {
+          fs[state.cwd] = (fs[state.cwd] || []).filter(x => x !== item);
+          if (item.dir) delete fs[fullPath];
+          fileSheetWrap.classList.remove("open");
+          ping("DELETE", item.name, "Removed from storage");
+          render();
+        };
+
+        fileSheetWrap.classList.add("open");
+      }
+
+      function render() {
+        pathText.textContent = state.cwd;
+        upBtn.disabled = state.cwd === "/storage/emulated/0";
+
+        let items = (fs[state.cwd] || []).slice();
+        if (!state.showHidden) {
+          items = items.filter(it => !it.name.startsWith("."));
+        }
+        if (state.filter) {
+          items = items.filter(it => it.name.toLowerCase().includes(state.filter));
+        }
+
+        items.sort((a, b) => {
+          if (a.dir !== b.dir) return a.dir ? -1 : 1;
+          if (state.sortBy === "SIZE") return b.size - a.size;
+          if (state.sortBy === "DATE") return b.mtime - a.mtime;
+          return a.name.localeCompare(b.name);
+        });
+
+        appSub.textContent = items.length + (items.length === 1 ? " ITEM" : " ITEMS") + " · " + state.viewMode + " · " + state.sortBy;
+        viewToggleBtn.textContent = state.viewMode === "ICON" ? "LIST" : "ICON";
+        viewModePreviewBtn.textContent = state.viewMode === "ICON" ? "List View" : "Icon View";
+
+        let html = `
+          <div class="storage-strip">
+            <div class="storage-head"><span>INTERNAL · StatFs</span><span>41.2 / 64 GB</span></div>
+            <div class="meter-bar"><div class="meter-fill" style="width:64%;"></div></div>
+          </div>
+        `;
+
+        if (state.clipboard) {
+          html += `
+            <div class="file-row" id="pasteRow">
+              <span class="type-badge dir">${state.clipboard.mode}</span>
+              <div class="file-info">
+                <strong>PASTE: ${state.clipboard.item.name}</strong>
+                <small>Tap PASTE to place in current directory</small>
+              </div>
+              <button type="button" class="act-btn">PASTE</button>
+            </div>
+          `;
+        }
+
+        if (items.length === 0) {
+          html += `<div style="margin:auto;font-family:var(--font-mono);font-size:0.84rem;font-weight:700;text-align:center;">Empty directory</div>`;
+        } else if (state.viewMode === "ICON") {
+          html += '<div class="icon-grid">' + items.map((it, idx) => `
+            <div class="icon-tile" data-idx="${idx}">
+              <button type="button" class="tile-act" data-act-idx="${idx}" aria-label="Actions for ${it.name}">...</button>
+              ${pixelGlyph(it)}
+              <div class="tile-name">${it.name}</div>
+              <div class="tile-meta">${it.dir ? ((fs[state.cwd + "/" + it.name] || []).length + " ITEMS") : fmtBytes(it.size)}</div>
+            </div>
+          `).join("") + '</div>';
+        } else {
+          html += items.map((it, idx) => `
+            <div class="file-row" data-idx="${idx}">
+              <span class="type-badge ${it.dir ? "dir" : ""}">${it.dir ? "DIR" : "FILE"}</span>
+              <div class="file-info">
+                <strong>${it.name}</strong>
+                <small>${it.dir ? ((fs[state.cwd + "/" + it.name] || []).length + " entries") : fmtBytes(it.size)}</small>
+              </div>
+              <button type="button" class="act-btn" data-act-idx="${idx}">ACT</button>
+            </div>
+          `).join("");
+        }
+
+        bodyArea.innerHTML = html;
+
+        const pasteRow = document.getElementById("pasteRow");
+        if (pasteRow) {
+          pasteRow.onclick = () => {
+            const clip = state.clipboard;
+            if (!fs[state.cwd]) fs[state.cwd] = [];
+            fs[state.cwd].push({ ...clip.item });
+            if (clip.item.dir) {
+              const srcPath = clip.fromDir + "/" + clip.item.name;
+              const dstPath = state.cwd + "/" + clip.item.name;
+              fs[dstPath] = (fs[srcPath] || []).map(x => ({ ...x }));
+              if (clip.mode === "MOVE") delete fs[srcPath];
+            }
+            if (clip.mode === "MOVE") {
+              fs[clip.fromDir] = (fs[clip.fromDir] || []).filter(x => x.name !== clip.item.name);
+            }
+            ping(clip.mode, clip.item.name, "Completed in " + state.cwd);
+            state.clipboard = null;
+            render();
+          };
+        }
+
+        bodyArea.querySelectorAll("[data-idx]").forEach(row => {
+          const idx = Number(row.getAttribute("data-idx"));
+          const item = items[idx];
+          row.onclick = e => {
+            if (e.target && e.target.hasAttribute("data-act-idx")) {
+              openFileActions(item);
+              return;
+            }
+            if (item.dir) {
+              state.cwd = state.cwd + "/" + item.name;
+              state.filter = "";
+              filterInput.value = "";
+              render();
+            } else {
+              openFileActions(item);
+            }
+          };
+        });
+      }
+
+      function renderConfig() {
+        cfgMountSheet.innerHTML = `
+          <div class="cfg-head">
+            <span>$ CONFIG</span>
+            <button type="button" class="cfg-btn" data-act="close">X</button>
+          </div>
+          <div class="cfg-row">
+            <span>VIEW</span>
+            <div class="cfg-btns">
+              ${["ICON", "LIST"].map(v => `<button type="button" class="cfg-btn ${state.viewMode === v ? "active" : ""}" data-view="${v}">${v}</button>`).join("")}
+            </div>
+          </div>
+          <div class="cfg-row">
+            <span>SORT</span>
+            <div class="cfg-btns">
+              ${["NAME", "SIZE", "DATE"].map(s => `<button type="button" class="cfg-btn ${state.sortBy === s ? "active" : ""}" data-sort="${s}">${s}</button>`).join("")}
+            </div>
+          </div>
+          <div class="cfg-row">
+            <span>HIDDEN</span>
+            <button type="button" class="cfg-btn ${state.showHidden ? "active" : ""}" data-act="hidden">${state.showHidden ? "SHOW" : "HIDE"}</button>
+          </div>
+          <div class="cfg-row">
+            <span>INVERT</span>
+            <button type="button" class="cfg-btn ${state.inverted ? "active" : ""}" data-act="invert">${state.inverted ? "B/W" : "W/B"}</button>
+          </div>
+          <div class="cfg-row">
+            <span>STORAGE</span>
+            <button type="button" class="cfg-btn ${state.allFilesGranted ? "active" : ""}" data-act="perm">${state.allFilesGranted ? "ALL FILES" : "SAF"}</button>
+          </div>
+        `;
+
+        cfgMountSheet.querySelector('[data-act="close"]').onclick = () => cfgSheetWrap.classList.remove("open");
+        cfgMountSheet.querySelectorAll("[data-view]").forEach(b => {
+          b.onclick = () => {
+            state.viewMode = b.getAttribute("data-view");
+            render();
+            renderConfig();
+          };
+        });
+        cfgMountSheet.querySelectorAll("[data-sort]").forEach(b => {
+          b.onclick = () => {
+            state.sortBy = b.getAttribute("data-sort");
+            render();
+            renderConfig();
+          };
+        });
+        cfgMountSheet.querySelector('[data-act="hidden"]').onclick = () => {
+          state.showHidden = !state.showHidden;
+          render();
+          renderConfig();
+        };
+        cfgMountSheet.querySelector('[data-act="invert"]').onclick = () => {
+          toggleInvert();
+          renderConfig();
+        };
+        cfgMountSheet.querySelector('[data-act="perm"]').onclick = () => {
+          state.allFilesGranted = !state.allFilesGranted;
+          ping("PERMISSION", state.allFilesGranted ? "MANAGE_EXTERNAL_STORAGE" : "SAF FALLBACK", "Updated storage access mode");
+          renderConfig();
+        };
+      }
+
+      dollarBtn.onclick = () => {
+        renderConfig();
+        cfgSheetWrap.classList.add("open");
+      };
+
+      cfgSheetWrap.onclick = e => {
+        if (e.target === cfgSheetWrap) cfgSheetWrap.classList.remove("open");
+      };
+
+      fileSheetWrap.onclick = e => {
+        if (e.target === fileSheetWrap) fileSheetWrap.classList.remove("open");
+      };
+
+      plusBtn.onclick = () => {
+        cfgSheetWrap.classList.remove("open");
+        addModal.classList.add("open");
+        addNameInput.focus();
+      };
+
+      addCancelBtn.onclick = () => {
+        addModal.classList.remove("open");
+        addForm.reset();
+      };
+
+      addModal.onclick = e => {
+        if (e.target === addModal) {
+          addModal.classList.remove("open");
+          addForm.reset();
+        }
+      };
+
+      function createEntry(isDir) {
+        const name = addNameInput.value.trim().replace(/\//g, "");
+        if (!name) return;
+        if (!fs[state.cwd]) fs[state.cwd] = [];
+        fs[state.cwd].push({
+          name: name,
+          dir: isDir,
+          size: isDir ? 0 : 0,
+          mtime: Math.floor(Date.now() / 1000)
+        });
+        if (isDir && !fs[state.cwd + "/" + name]) {
+          fs[state.cwd + "/" + name] = [];
+        }
+        addModal.classList.remove("open");
+        addForm.reset();
+        ping(isDir ? "MKDIR" : "CREATE", name, "Created inside " + state.cwd);
+        render();
+      }
+
+      addFileBtn.onclick = () => createEntry(false);
+      addForm.onsubmit = e => {
+        e.preventDefault();
+        createEntry(true);
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>
