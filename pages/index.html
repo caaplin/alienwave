@@ -139,6 +139,15 @@
       gap: 16px;
     }
 
+    .app-icon {
+      width: 48px;
+      height: 48px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      flex-shrink: 0;
+      background: #FFFFFF;
+    }
+
     .app-info {
       flex: 1;
       min-width: 240px;
@@ -249,11 +258,11 @@
     (function () {
       const REPO = "caaplin/alienwave";
       const PLANNED_SUITE = [
-        { folder: "alienwave_settings", name: "Settings", pkg: "com.alienwave.settings", desc: "Userspace Android settings & com.android.* data manager" },
-        { folder: "alienwave_file_manager", name: "File Manager", pkg: "com.alienwave.file_manager", desc: "Fast storage browser and file operations" },
-        { folder: "alienwave_phone_caller", name: "Phone Caller", pkg: "com.alienwave.phone_caller", desc: "Minimal dialer and call launcher" },
-        { folder: "alienwave_contacts", name: "Contacts", pkg: "com.alienwave.contacts", desc: "Lightweight address book" },
-        { folder: "alienwave_clock", name: "Clock", pkg: "com.alienwave.clock", desc: "Alarms, timer, stopwatch, world clock" }
+        { folder: "alienwave_settings", name: "Settings", pkg: "com.alienwave.settings", icon: "./icons/icon_settings.png", desc: "Userspace Android settings & com.android.* data manager" },
+        { folder: "alienwave_file_manager", name: "File Manager", pkg: "com.alienwave.file_manager", icon: "./icons/icon_files.png", desc: "Fast storage browser and file operations" },
+        { folder: "alienwave_phone_caller", name: "Phone Caller", pkg: "com.alienwave.phone_caller", icon: "./icons/icon_caller.png", desc: "Minimal dialer and call launcher" },
+        { folder: "alienwave_contacts", name: "Contacts", pkg: "com.alienwave.contacts", icon: "./icons/icon_contacts.png", desc: "Lightweight address book" },
+        { folder: "alienwave_clock", name: "Clock", pkg: "com.alienwave.clock", icon: "./icons/icon_clock.png", desc: "Alarms, timer, stopwatch, world clock" }
       ];
 
       const appGrid = document.getElementById("appGrid");
@@ -301,10 +310,12 @@
         appGrid.innerHTML = ordered.map(function (item) {
           const p = item.planned;
           const live = item.live;
+          const iconTag = p.icon ? '<img class="app-icon" src="' + p.icon + '" alt="' + p.name + ' icon" />' : '';
 
           if (!live) {
             return (
               '<article class="app-card">' +
+                iconTag +
                 '<div class="app-info">' +
                   '<div class="app-top">' +
                     '<span class="app-badge planned">PLANNED</span>' +
@@ -323,6 +334,7 @@
           const dlUrl = live.downloadUrl || ("https://github.com/" + REPO + "/releases/latest/download/" + live.apkFile);
           return (
             '<article class="app-card">' +
+              iconTag +
               '<div class="app-info">' +
                 '<div class="app-top">' +
                   '<span class="app-badge">READY · v' + live.versionName + '</span>' +
