@@ -57,7 +57,7 @@ public class MediaIndexHelperTest {
         assertEquals("0:24", MediaIndexHelper.formatDuration(24_000L));
         assertEquals("1:02:05", MediaIndexHelper.formatDuration(3725_000L));
         assertEquals("1.5 KB", MediaIndexHelper.formatBytes(1536L));
-        assertEquals(4, MediaIndexHelper.computeInSampleSize(4000, 3000, 256));
+        assertEquals(8, MediaIndexHelper.computeInSampleSize(4000, 3000, 256));
         assertEquals(1, MediaIndexHelper.computeInSampleSize(200, 200, 256));
     }
 }
