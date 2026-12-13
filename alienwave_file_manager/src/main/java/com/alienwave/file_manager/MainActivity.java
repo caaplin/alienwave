@@ -13,6 +13,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.StatFs;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
@@ -22,12 +24,15 @@ import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.GridView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -35,13 +40,17 @@ import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Brutalist black-and-white Android file manager supporting Icon Grid and List
- * views, copy/move/rename/delete/create, and safe content:// sharing.
+ * Brutalist black-and-white Android file manager with virtualized GridView/ListView
+ * rendering and off-UI-thread directory loading.
  */
 public class MainActivity extends Activity {
 
@@ -57,7 +66,27 @@ public class MainActivity extends Activity {
     private static final int REQ_LEGACY_PERM = 1001;
     private static final int REQ_SAF_TREE = 1002;
 
+    private static final class SafEntry {
+        final String name;
+        final String mime;
+        final long size;
+        final boolean isDir;
+        final Uri docUri;
+
+        SafEntry(String name, String mime, long size, boolean isDir, Uri docUri) {
+            this.name = name;
+            this.mime = mime;
+            this.size = size;
+            this.isDir = isDir;
+            this.docUri = docUri;
+        }
+    }
+
     private SharedPreferences prefs;
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final AtomicInteger loadGeneration = new AtomicInteger(0);
+
     private boolean inverted;
     private String viewMode;
     private boolean showHidden;
@@ -65,7 +94,12 @@ public class MainActivity extends Activity {
 
     private File rootDir;
     private File currentDir;
+    private File loadedDir;
+    private boolean loadedShowHidden;
     private String searchQuery = "";
+    private List<FileOpsHelper.FileEntry> dirSnapshot = Collections.emptyList();
+    private List<FileOpsHelper.FileEntry> displayedEntries = Collections.emptyList();
+    private List<SafEntry> displayedSaf = Collections.emptyList();
 
     private File clipboardFile = null;
     private boolean clipboardMove = false;
@@ -83,12 +117,138 @@ public class MainActivity extends Activity {
     private TextView pathTextView;
     private Button viewToggleBtn;
     private EditText searchInput;
-    private ScrollView scrollView;
-    private LinearLayout listContainer;
+
+    private LinearLayout headerBannerGroup;
+    private FrameLayout contentFrame;
+    private GridView gridView;
+    private ListView listView;
+    private TextView emptyTextView;
+    private FileAdapter fileAdapter;
+
     private Button dollarFab;
     private Button plusFab;
     private FrameLayout modalBackdrop;
     private LinearLayout modalSheet;
+
+    private final Runnable debouncedFilterTask = new Runnable() {
+        @Override
+        public void run() {
+            if (safMode) {
+                loadSafAsync();
+            } else {
+                applyFilterAndSortAsync();
+            }
+        }
+    };
+
+    private final class FileAdapter extends BaseAdapter {
+        private BrutalistUi.Palette palette = new BrutalistUi.Palette(false);
+
+        void updatePalette(BrutalistUi.Palette p) {
+            this.palette = p;
+            notifyDataSetChanged();
+        }
+
+        @Override
+        public int getCount() {
+            return safMode ? displayedSaf.size() : displayedEntries.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return safMode ? displayedSaf.get(position) : displayedEntries.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            boolean iconMode = VIEW_ICON.equals(viewMode) && !safMode;
+            if (safMode) {
+                final SafEntry d = displayedSaf.get(position);
+                BrutalistUi.ListRowHolder h;
+                if (convertView != null && convertView.getTag() instanceof BrutalistUi.ListRowHolder) {
+                    h = (BrutalistUi.ListRowHolder) convertView.getTag();
+                } else {
+                    h = BrutalistUi.createListRow(MainActivity.this, palette);
+                }
+                View.OnClickListener click = new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (!d.isDir) {
+                            openContentUri(d.docUri, d.mime);
+                        } else {
+                            toast("Grant All Files Access for nested tree ops");
+                        }
+                    }
+                };
+                BrutalistUi.bindListRow(
+                        MainActivity.this,
+                        h,
+                        d.isDir ? "DIR" : "SAF",
+                        d.isDir,
+                        d.name,
+                        d.isDir ? "Directory" : FileOpsHelper.formatBytes(d.size),
+                        "OPEN",
+                        palette,
+                        click,
+                        click);
+                return h.root;
+            }
+
+            final FileOpsHelper.FileEntry entry = displayedEntries.get(position);
+            final String meta = entry.isDirectory ? "DIR" : FileOpsHelper.formatBytes(entry.sizeBytes);
+            View.OnClickListener openRow = new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (entry.isDirectory) {
+                        openDirectory(entry.file);
+                    } else {
+                        openFileActionsSheet(entry.file);
+                    }
+                }
+            };
+            View.OnClickListener openAct = new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openFileActionsSheet(entry.file);
+                }
+            };
+
+            if (iconMode) {
+                BrutalistUi.IconTileHolder h;
+                if (convertView != null && convertView.getTag() instanceof BrutalistUi.IconTileHolder) {
+                    h = (BrutalistUi.IconTileHolder) convertView.getTag();
+                } else {
+                    h = BrutalistUi.createIconTile(MainActivity.this, BrutalistUi.dp(MainActivity.this, 114), palette);
+                }
+                BrutalistUi.bindIconTile(MainActivity.this, h, entry.isDirectory, entry.name, meta, palette, openRow, openAct);
+                return h.root;
+            } else {
+                BrutalistUi.ListRowHolder h;
+                if (convertView != null && convertView.getTag() instanceof BrutalistUi.ListRowHolder) {
+                    h = (BrutalistUi.ListRowHolder) convertView.getTag();
+                } else {
+                    h = BrutalistUi.createListRow(MainActivity.this, palette);
+                }
+                BrutalistUi.bindListRow(
+                        MainActivity.this,
+                        h,
+                        entry.isDirectory ? "DIR" : "FILE",
+                        entry.isDirectory,
+                        entry.name,
+                        meta,
+                        "ACT",
+                        palette,
+                        openRow,
+                        openAct);
+                return h.root;
+            }
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -109,13 +269,20 @@ public class MainActivity extends Activity {
 
         buildSkeleton();
         applyPalette();
-        renderContent();
+        refreshCurrentView(true);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        renderContent();
+        refreshCurrentView(false);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        mainHandler.removeCallbacks(debouncedFilterTask);
+        ioExecutor.shutdownNow();
     }
 
     @Override
@@ -127,14 +294,13 @@ public class MainActivity extends Activity {
         if (!safMode && currentDir != null && !currentDir.equals(rootDir)) {
             File parent = currentDir.getParentFile();
             if (parent != null && parent.getAbsolutePath().startsWith(rootDir.getAbsolutePath())) {
-                currentDir = parent;
-                renderContent();
+                openDirectory(parent);
                 return;
             }
         }
         if (safMode) {
             safMode = false;
-            renderContent();
+            refreshCurrentView(true);
             return;
         }
         super.onBackPressed();
@@ -143,7 +309,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        renderContent();
+        refreshCurrentView(true);
     }
 
     @Override
@@ -164,7 +330,7 @@ public class MainActivity extends Activity {
             safTreeUri = tree;
             safMode = true;
             prefs.edit().putString(KEY_SAF_URI, tree.toString()).apply();
-            renderContent();
+            refreshCurrentView(true);
         }
     }
 
@@ -275,7 +441,8 @@ public class MainActivity extends Activity {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 searchQuery = s != null ? s.toString() : "";
-                renderContent();
+                mainHandler.removeCallbacks(debouncedFilterTask);
+                mainHandler.postDelayed(debouncedFilterTask, 120);
             }
 
             @Override
@@ -284,16 +451,46 @@ public class MainActivity extends Activity {
         });
         mainColumn.addView(searchInput);
 
-        scrollView = new ScrollView(this);
-        scrollView.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        listContainer = new LinearLayout(this);
-        listContainer.setOrientation(LinearLayout.VERTICAL);
-        listContainer.setPadding(BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 10),
-                BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 140));
-        scrollView.addView(listContainer);
-        mainColumn.addView(scrollView);
+        headerBannerGroup = new LinearLayout(this);
+        headerBannerGroup.setOrientation(LinearLayout.VERTICAL);
+        headerBannerGroup.setPadding(BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 10),
+                BrutalistUi.dp(this, 10), 0);
+        mainColumn.addView(headerBannerGroup);
 
+        contentFrame = new FrameLayout(this);
+        contentFrame.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        fileAdapter = new FileAdapter();
+
+        int pad = BrutalistUi.dp(this, 10);
+        int bottomPad = BrutalistUi.dp(this, 140);
+        int gap = BrutalistUi.dp(this, 8);
+
+        gridView = new GridView(this);
+        gridView.setNumColumns(3);
+        gridView.setHorizontalSpacing(gap);
+        gridView.setVerticalSpacing(gap);
+        gridView.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        gridView.setPadding(pad, pad, pad, bottomPad);
+        gridView.setClipToPadding(false);
+        gridView.setAdapter(fileAdapter);
+        contentFrame.addView(gridView);
+
+        listView = new ListView(this);
+        listView.setDivider(null);
+        listView.setDividerHeight(gap);
+        listView.setPadding(pad, pad, pad, bottomPad);
+        listView.setClipToPadding(false);
+        listView.setAdapter(fileAdapter);
+        contentFrame.addView(listView);
+
+        emptyTextView = BrutalistUi.monoText(this, "Empty directory", 13f, true, Color.BLACK);
+        emptyTextView.setGravity(Gravity.CENTER);
+        emptyTextView.setVisibility(View.GONE);
+        contentFrame.addView(emptyTextView);
+
+        mainColumn.addView(contentFrame);
         rootFrame.addView(mainColumn);
 
         LinearLayout fabStack = new LinearLayout(this);
@@ -388,10 +585,12 @@ public class MainActivity extends Activity {
         searchInput.setHintTextColor(Color.argb(145, Color.red(p.fg), Color.green(p.fg), Color.blue(p.fg)));
         searchInput.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
 
+        emptyTextView.setTextColor(p.fg);
         dollarFab.setTextColor(p.fg);
         dollarFab.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 3)));
         plusFab.setTextColor(p.invFg);
         plusFab.setBackground(BrutalistUi.box(p.invBg, p.fg, BrutalistUi.dp(this, 3)));
+        fileAdapter.updatePalette(p);
     }
 
     private boolean hasStoragePermission() {
@@ -434,50 +633,226 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void openDirectory(File dir) {
+        currentDir = dir;
+        searchQuery = "";
+        searchInput.setText("");
+        refreshCurrentView(true);
+    }
+
     private void toggleViewMode() {
         viewMode = VIEW_ICON.equals(viewMode) ? VIEW_LIST : VIEW_ICON;
         prefs.edit().putString(KEY_VIEW_MODE, viewMode).apply();
-        renderContent();
+        updateAdapterAndVisibility();
     }
 
     private void navigateUp() {
         if (safMode) {
             safMode = false;
-            renderContent();
+            refreshCurrentView(true);
             return;
         }
         if (currentDir != null && !currentDir.equals(rootDir)) {
             File parent = currentDir.getParentFile();
             if (parent != null && parent.getAbsolutePath().startsWith(rootDir.getAbsolutePath())) {
-                currentDir = parent;
-                searchQuery = "";
-                searchInput.setText("");
-                renderContent();
+                openDirectory(parent);
             }
         }
     }
 
-    private void renderContent() {
-        listContainer.removeAllViews();
+    private void refreshCurrentView(boolean forceDiskScan) {
         BrutalistUi.Palette p = new BrutalistUi.Palette(inverted);
-
         viewToggleBtn.setText(VIEW_ICON.equals(viewMode) ? "LIST" : "ICON");
-        String sortLabel = sortMode == FileOpsHelper.SORT_SIZE ? "SIZE"
-                : (sortMode == FileOpsHelper.SORT_DATE ? "DATE" : "NAME");
+        renderHeaderBanners(p);
 
         if (safMode && safTreeUri != null) {
-            renderSafTree(p, sortLabel);
+            pathTextView.setText("SAF: " + safTreeUri.getLastPathSegment());
+            upBtn.setEnabled(true);
+            loadSafAsync();
             return;
         }
 
         pathTextView.setText(currentDir.getAbsolutePath());
         upBtn.setEnabled(!currentDir.equals(rootDir));
 
-        renderStorageMeter(p);
-
         if (!hasStoragePermission()) {
             appSubView.setText("ACCESS REQUIRED");
-            listContainer.addView(BrutalistUi.fileListRow(
+            displayedEntries = Collections.emptyList();
+            gridView.setVisibility(View.GONE);
+            listView.setVisibility(View.GONE);
+            emptyTextView.setVisibility(View.GONE);
+            return;
+        }
+
+        boolean dirChanged = !currentDir.equals(loadedDir) || showHidden != loadedShowHidden;
+        if (forceDiskScan || dirChanged) {
+            loadDirectoryAsync();
+        } else {
+            applyFilterAndSortAsync();
+        }
+    }
+
+    private void loadDirectoryAsync() {
+        final int gen = loadGeneration.incrementAndGet();
+        final File targetDir = currentDir;
+        final boolean hidden = showHidden;
+        final String q = searchQuery;
+        final int sort = sortMode;
+
+        appSubView.setText("LOADING...");
+
+        ioExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                final List<FileOpsHelper.FileEntry> snap = FileOpsHelper.snapshotDirectory(targetDir, hidden);
+                final List<FileOpsHelper.FileEntry> sorted = FileOpsHelper.filterAndSortEntries(snap, q, sort);
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (gen != loadGeneration.get() || isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        loadedDir = targetDir;
+                        loadedShowHidden = hidden;
+                        dirSnapshot = snap;
+                        displayedEntries = sorted;
+                        updateAdapterAndVisibility();
+                    }
+                });
+            }
+        });
+    }
+
+    private void applyFilterAndSortAsync() {
+        final int gen = loadGeneration.incrementAndGet();
+        final List<FileOpsHelper.FileEntry> snap = dirSnapshot;
+        final String q = searchQuery;
+        final int sort = sortMode;
+
+        ioExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                final List<FileOpsHelper.FileEntry> sorted = FileOpsHelper.filterAndSortEntries(snap, q, sort);
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (gen != loadGeneration.get() || isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        displayedEntries = sorted;
+                        updateAdapterAndVisibility();
+                    }
+                });
+            }
+        });
+    }
+
+    private void loadSafAsync() {
+        final int gen = loadGeneration.incrementAndGet();
+        final Uri treeUri = safTreeUri;
+        final boolean hidden = showHidden;
+        final String q = searchQuery.trim().toLowerCase(Locale.US);
+
+        appSubView.setText("LOADING SAF...");
+        ioExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                String docId = DocumentsContract.getTreeDocumentId(treeUri);
+                Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId);
+                final List<SafEntry> docs = new ArrayList<>();
+                boolean secError = false;
+                try (Cursor c = getContentResolver().query(
+                        childrenUri,
+                        new String[]{
+                                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                                DocumentsContract.Document.COLUMN_SIZE
+                        },
+                        null, null, null)) {
+                    if (c != null) {
+                        while (c.moveToNext()) {
+                            String id = c.getString(0);
+                            String name = c.getString(1);
+                            String mime = c.getString(2);
+                            long size = c.getLong(3);
+                            if (name == null) {
+                                continue;
+                            }
+                            if (!hidden && name.startsWith(".")) {
+                                continue;
+                            }
+                            if (!q.isEmpty() && !name.toLowerCase(Locale.US).contains(q)) {
+                                continue;
+                            }
+                            boolean isDir = DocumentsContract.Document.MIME_TYPE_DIR.equals(mime);
+                            Uri docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id);
+                            docs.add(new SafEntry(name, mime != null ? mime : "", size, isDir, docUri));
+                        }
+                    }
+                } catch (SecurityException e) {
+                    secError = true;
+                }
+
+                final boolean failed = secError;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (gen != loadGeneration.get() || isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (failed) {
+                            safMode = false;
+                            toast("SAF permission expired");
+                            refreshCurrentView(true);
+                            return;
+                        }
+                        displayedSaf = docs;
+                        updateAdapterAndVisibility();
+                    }
+                });
+            }
+        });
+    }
+
+    private void updateAdapterAndVisibility() {
+        String sortLabel = sortMode == FileOpsHelper.SORT_SIZE ? "SIZE"
+                : (sortMode == FileOpsHelper.SORT_DATE ? "DATE" : "NAME");
+        viewToggleBtn.setText(VIEW_ICON.equals(viewMode) ? "LIST" : "ICON");
+
+        int count = safMode ? displayedSaf.size() : displayedEntries.size();
+        String prefix = safMode ? count + " SAF ITEMS" : count + (count == 1 ? " ITEM" : " ITEMS");
+        appSubView.setText(prefix + " · " + viewMode + " · " + sortLabel);
+
+        fileAdapter.notifyDataSetChanged();
+
+        if (count == 0) {
+            gridView.setVisibility(View.GONE);
+            listView.setVisibility(View.GONE);
+            emptyTextView.setVisibility(View.VISIBLE);
+            return;
+        }
+        emptyTextView.setVisibility(View.GONE);
+        if (VIEW_ICON.equals(viewMode) && !safMode) {
+            listView.setVisibility(View.GONE);
+            gridView.setVisibility(View.VISIBLE);
+            gridView.setSelection(0);
+        } else {
+            gridView.setVisibility(View.GONE);
+            listView.setVisibility(View.VISIBLE);
+            listView.setSelection(0);
+        }
+    }
+
+    private void renderHeaderBanners(BrutalistUi.Palette p) {
+        headerBannerGroup.removeAllViews();
+
+        if (!safMode) {
+            renderStorageMeter(p);
+        }
+
+        if (!safMode && !hasStoragePermission()) {
+            headerBannerGroup.addView(BrutalistUi.fileListRow(
                     this,
                     "PERM",
                     true,
@@ -500,7 +875,7 @@ public class MainActivity extends Activity {
                         }
                     }));
 
-            listContainer.addView(BrutalistUi.fileListRow(
+            headerBannerGroup.addView(BrutalistUi.fileListRow(
                     this,
                     "SAF",
                     false,
@@ -513,7 +888,7 @@ public class MainActivity extends Activity {
                         public void onClick(View v) {
                             if (safTreeUri != null) {
                                 safMode = true;
-                                renderContent();
+                                refreshCurrentView(true);
                             } else {
                                 launchSafPicker();
                             }
@@ -525,11 +900,10 @@ public class MainActivity extends Activity {
                             launchSafPicker();
                         }
                     }));
-            return;
         }
 
-        if (clipboardFile != null && clipboardFile.exists()) {
-            listContainer.addView(BrutalistUi.fileListRow(
+        if (!safMode && clipboardFile != null && clipboardFile.exists()) {
+            headerBannerGroup.addView(BrutalistUi.fileListRow(
                     this,
                     clipboardMove ? "CUT" : "COPY",
                     true,
@@ -550,24 +924,6 @@ public class MainActivity extends Activity {
                         }
                     }));
         }
-
-        List<File> items = FileOpsHelper.listEntries(currentDir, showHidden, searchQuery, sortMode);
-        appSubView.setText(items.size() + (items.size() == 1 ? " ITEM" : " ITEMS") + " · " + viewMode + " · " + sortLabel);
-
-        if (items.isEmpty()) {
-            TextView empty = BrutalistUi.monoText(this, "Empty directory", 13f, true, p.fg);
-            empty.setGravity(Gravity.CENTER);
-            empty.setPadding(0, BrutalistUi.dp(this, 36), 0, 0);
-            listContainer.addView(empty);
-            return;
-        }
-
-        if (VIEW_ICON.equals(viewMode)) {
-            renderIconGrid(items, p);
-        } else {
-            renderListRows(items, p);
-        }
-        scrollView.scrollTo(0, 0);
     }
 
     private void renderStorageMeter(BrutalistUi.Palette p) {
@@ -583,7 +939,7 @@ public class MainActivity extends Activity {
                 BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 8));
         LinearLayout.LayoutParams boxLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        boxLp.bottomMargin = BrutalistUi.dp(this, 8);
+        boxLp.bottomMargin = BrutalistUi.dp(this, 4);
         box.setLayoutParams(boxLp);
 
         LinearLayout head = new LinearLayout(this);
@@ -615,224 +971,52 @@ public class MainActivity extends Activity {
         barFrame.addView(empty);
         box.addView(barFrame);
 
-        listContainer.addView(box);
-    }
-
-    private void renderListRows(List<File> items, BrutalistUi.Palette p) {
-        for (final File f : items) {
-            final boolean isDir = f.isDirectory();
-            String sub;
-            if (isDir) {
-                String[] ch = f.list();
-                int cnt = ch != null ? ch.length : 0;
-                sub = cnt + (cnt == 1 ? " entry" : " entries");
-            } else {
-                sub = FileOpsHelper.formatBytes(f.length());
-            }
-
-            View.OnClickListener openAct = new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    openFileActionsSheet(f);
-                }
-            };
-            View.OnClickListener openRow = new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (isDir) {
-                        currentDir = f;
-                        searchQuery = "";
-                        searchInput.setText("");
-                        renderContent();
-                    } else {
-                        openFileActionsSheet(f);
-                    }
-                }
-            };
-
-            listContainer.addView(BrutalistUi.fileListRow(
-                    this,
-                    isDir ? "DIR" : "FILE",
-                    isDir,
-                    f.getName(),
-                    sub,
-                    "ACT",
-                    p,
-                    openRow,
-                    openAct));
-        }
-    }
-
-    private void renderIconGrid(List<File> items, BrutalistUi.Palette p) {
-        int cols = 3;
-        int gap = BrutalistUi.dp(this, 8);
-        for (int i = 0; i < items.size(); i += cols) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            rowLp.bottomMargin = gap;
-            row.setLayoutParams(rowLp);
-
-            for (int c = 0; c < cols; c++) {
-                int idx = i + c;
-                if (idx < items.size()) {
-                    final File f = items.get(idx);
-                    final boolean isDir = f.isDirectory();
-                    String meta;
-                    if (isDir) {
-                        String[] ch = f.list();
-                        int cnt = ch != null ? ch.length : 0;
-                        meta = cnt + " ITEMS";
-                    } else {
-                        meta = FileOpsHelper.formatBytes(f.length());
-                    }
-
-                    LinearLayout tile = BrutalistUi.fileIconTile(
-                            this,
-                            isDir,
-                            f.getName(),
-                            meta,
-                            p,
-                            new View.OnClickListener() {
-                                @Override
-                                public void onClick(View v) {
-                                    if (isDir) {
-                                        currentDir = f;
-                                        searchQuery = "";
-                                        searchInput.setText("");
-                                        renderContent();
-                                    } else {
-                                        openFileActionsSheet(f);
-                                    }
-                                }
-                            },
-                            new View.OnClickListener() {
-                                @Override
-                                public void onClick(View v) {
-                                    openFileActionsSheet(f);
-                                }
-                            });
-                    LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(
-                            0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-                    if (c < cols - 1) {
-                        tileLp.rightMargin = gap;
-                    }
-                    tile.setLayoutParams(tileLp);
-                    row.addView(tile);
-                } else {
-                    View spacer = new View(this);
-                    LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(
-                            0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-                    if (c < cols - 1) {
-                        spLp.rightMargin = gap;
-                    }
-                    spacer.setLayoutParams(spLp);
-                    row.addView(spacer);
-                }
-            }
-            listContainer.addView(row);
-        }
-    }
-
-    private void renderSafTree(BrutalistUi.Palette p, String sortLabel) {
-        pathTextView.setText("SAF: " + safTreeUri.getLastPathSegment());
-        upBtn.setEnabled(true);
-
-        String docId = DocumentsContract.getTreeDocumentId(safTreeUri);
-        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(safTreeUri, docId);
-        List<String[]> docs = new ArrayList<>();
-        String q = searchQuery.trim().toLowerCase(Locale.US);
-
-        try (Cursor c = getContentResolver().query(
-                childrenUri,
-                new String[]{
-                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                        DocumentsContract.Document.COLUMN_MIME_TYPE,
-                        DocumentsContract.Document.COLUMN_SIZE
-                },
-                null, null, null)) {
-            if (c != null) {
-                while (c.moveToNext()) {
-                    String id = c.getString(0);
-                    String name = c.getString(1);
-                    String mime = c.getString(2);
-                    long size = c.getLong(3);
-                    if (name == null) {
-                        continue;
-                    }
-                    if (!showHidden && name.startsWith(".")) {
-                        continue;
-                    }
-                    if (!q.isEmpty() && !name.toLowerCase(Locale.US).contains(q)) {
-                        continue;
-                    }
-                    docs.add(new String[]{id, name, mime != null ? mime : "", String.valueOf(size)});
-                }
-            }
-        } catch (SecurityException e) {
-            safMode = false;
-            toast("SAF permission expired");
-            renderContent();
-            return;
-        }
-
-        appSubView.setText(docs.size() + " SAF ITEMS · " + viewMode + " · " + sortLabel);
-        for (final String[] d : docs) {
-            final boolean isDir = DocumentsContract.Document.MIME_TYPE_DIR.equals(d[2]);
-            long size = Long.parseLong(d[3]);
-            final Uri docUri = DocumentsContract.buildDocumentUriUsingTree(safTreeUri, d[0]);
-            listContainer.addView(BrutalistUi.fileListRow(
-                    this,
-                    isDir ? "DIR" : "SAF",
-                    isDir,
-                    d[1],
-                    isDir ? "Directory" : FileOpsHelper.formatBytes(size),
-                    "OPEN",
-                    p,
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            if (!isDir) {
-                                openContentUri(docUri, d[2]);
-                            } else {
-                                toast("Grant All Files Access for nested tree ops");
-                            }
-                        }
-                    },
-                    new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            if (!isDir) {
-                                openContentUri(docUri, d[2]);
-                            }
-                        }
-                    }));
-        }
+        headerBannerGroup.addView(box);
     }
 
     private void performPaste() {
         if (clipboardFile == null || !clipboardFile.exists()) {
             clipboardFile = null;
-            renderContent();
+            refreshCurrentView(false);
             return;
         }
-        File target = FileOpsHelper.buildUniqueTarget(currentDir, clipboardFile.getName());
-        try {
-            if (clipboardMove) {
-                FileOpsHelper.moveFile(clipboardFile, target);
-                toast("Moved " + target.getName());
-            } else {
-                FileOpsHelper.copyRecursively(clipboardFile, target);
-                toast("Copied " + target.getName());
+        final File src = clipboardFile;
+        final boolean move = clipboardMove;
+        final File target = FileOpsHelper.buildUniqueTarget(currentDir, src.getName());
+        toast((move ? "Moving " : "Copying ") + src.getName());
+
+        ioExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                String err = null;
+                try {
+                    if (move) {
+                        FileOpsHelper.moveFile(src, target);
+                    } else {
+                        FileOpsHelper.copyRecursively(src, target);
+                    }
+                } catch (IOException e) {
+                    err = e.getMessage();
+                }
+                final String finalErr = err;
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (finalErr != null) {
+                            toast("Operation failed: " + finalErr);
+                        } else {
+                            clipboardFile = null;
+                            clipboardMove = false;
+                            toast((move ? "Moved " : "Copied ") + target.getName());
+                        }
+                        refreshCurrentView(true);
+                    }
+                });
             }
-            clipboardFile = null;
-            clipboardMove = false;
-        } catch (IOException e) {
-            toast("Operation failed: " + e.getMessage());
-        }
-        renderContent();
+        });
     }
 
     private void openFileActionsSheet(final File file) {
@@ -888,10 +1072,7 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         modalBackdrop.setVisibility(View.GONE);
                         if (file.isDirectory()) {
-                            currentDir = file;
-                            searchQuery = "";
-                            searchInput.setText("");
-                            renderContent();
+                            openDirectory(file);
                         } else {
                             openContentUri(FileShareProvider.uriForFile(file), FileOpsHelper.guessMimeType(file.getName()));
                         }
@@ -920,7 +1101,7 @@ public class MainActivity extends Activity {
                         clipboardMove = false;
                         modalBackdrop.setVisibility(View.GONE);
                         toast("Copied " + file.getName());
-                        renderContent();
+                        refreshCurrentView(false);
                     }
                 },
                 "CUT / MOVE",
@@ -931,7 +1112,7 @@ public class MainActivity extends Activity {
                         clipboardMove = true;
                         modalBackdrop.setVisibility(View.GONE);
                         toast("Cut " + file.getName());
-                        renderContent();
+                        refreshCurrentView(false);
                     }
                 },
                 p);
@@ -1028,7 +1209,7 @@ public class MainActivity extends Activity {
                         }
                         if (file.renameTo(dst)) {
                             modalBackdrop.setVisibility(View.GONE);
-                            renderContent();
+                            refreshCurrentView(true);
                         } else {
                             toast("Rename failed");
                         }
@@ -1060,10 +1241,23 @@ public class MainActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        boolean ok = FileOpsHelper.deleteRecursively(file);
                         modalBackdrop.setVisibility(View.GONE);
-                        toast(ok ? "Deleted " + file.getName() : "Delete failed");
-                        renderContent();
+                        ioExecutor.execute(new Runnable() {
+                            @Override
+                            public void run() {
+                                final boolean ok = FileOpsHelper.deleteRecursively(file);
+                                mainHandler.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (isFinishing() || isDestroyed()) {
+                                            return;
+                                        }
+                                        toast(ok ? "Deleted " + file.getName() : "Delete failed");
+                                        refreshCurrentView(true);
+                                    }
+                                });
+                            }
+                        });
                     }
                 },
                 p);
@@ -1132,7 +1326,7 @@ public class MainActivity extends Activity {
             boolean ok = isDir ? target.mkdirs() : target.createNewFile();
             if (ok) {
                 modalBackdrop.setVisibility(View.GONE);
-                renderContent();
+                refreshCurrentView(true);
             } else {
                 toast("Creation failed");
             }
@@ -1180,7 +1374,7 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 viewMode = VIEW_ICON;
                 prefs.edit().putString(KEY_VIEW_MODE, viewMode).apply();
-                renderContent();
+                updateAdapterAndVisibility();
                 openConfigSheet();
             }
         });
@@ -1189,7 +1383,7 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 viewMode = VIEW_LIST;
                 prefs.edit().putString(KEY_VIEW_MODE, viewMode).apply();
-                renderContent();
+                updateAdapterAndVisibility();
                 openConfigSheet();
             }
         });
@@ -1208,7 +1402,7 @@ public class MainActivity extends Activity {
                 public void onClick(View v) {
                     sortMode = sid;
                     prefs.edit().putInt(KEY_SORT_BY, sortMode).apply();
-                    renderContent();
+                    applyFilterAndSortAsync();
                     openConfigSheet();
                 }
             });
@@ -1221,7 +1415,7 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 showHidden = !showHidden;
                 prefs.edit().putBoolean(KEY_SHOW_HIDDEN, showHidden).apply();
-                renderContent();
+                refreshCurrentView(true);
                 openConfigSheet();
             }
         });
@@ -1232,7 +1426,7 @@ public class MainActivity extends Activity {
                 inverted = !inverted;
                 prefs.edit().putBoolean(KEY_INVERTED, inverted).apply();
                 applyPalette();
-                renderContent();
+                renderHeaderBanners(new BrutalistUi.Palette(inverted));
                 openConfigSheet();
             }
         });

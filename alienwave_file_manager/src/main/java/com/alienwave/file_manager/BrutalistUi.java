@@ -10,6 +10,7 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.AbsListView;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -17,7 +18,7 @@ import android.widget.TextView;
 import java.util.Locale;
 
 /**
- * Dependency-less brutalist black-and-white UI primitives and crisp pixel glyphs.
+ * Dependency-less brutalist black-and-white UI primitives, ViewHolders, and crisp pixel glyphs.
  */
 public final class BrutalistUi {
 
@@ -28,12 +29,14 @@ public final class BrutalistUi {
     public static final int GLYPH_FILE = 4;
 
     public static final class Palette {
+        public final boolean inverted;
         public final int bg;
         public final int fg;
         public final int invBg;
         public final int invFg;
 
         public Palette(boolean inverted) {
+            this.inverted = inverted;
             if (inverted) {
                 this.bg = Color.BLACK;
                 this.fg = Color.WHITE;
@@ -48,11 +51,43 @@ public final class BrutalistUi {
         }
     }
 
+    public static final class ListRowHolder {
+        public final LinearLayout root;
+        public final TextView badge;
+        public final TextView title;
+        public final TextView subtitle;
+        public final Button actBtn;
+
+        public ListRowHolder(LinearLayout root, TextView badge, TextView title, TextView subtitle, Button actBtn) {
+            this.root = root;
+            this.badge = badge;
+            this.title = title;
+            this.subtitle = subtitle;
+            this.actBtn = actBtn;
+        }
+    }
+
+    public static final class IconTileHolder {
+        public final LinearLayout root;
+        public final TextView actTag;
+        public final PixelGlyphView glyph;
+        public final TextView name;
+        public final TextView meta;
+
+        public IconTileHolder(LinearLayout root, TextView actTag, PixelGlyphView glyph, TextView name, TextView meta) {
+            this.root = root;
+            this.actTag = actTag;
+            this.glyph = glyph;
+            this.name = name;
+            this.meta = meta;
+        }
+    }
+
     /**
      * Renders a crisp 16x16 pixel-art glyph directly on Canvas without anti-aliasing.
      */
     public static final class PixelGlyphView extends View {
-        private final int kind;
+        private int kind;
         private final Paint paint = new Paint();
 
         public PixelGlyphView(Context context, int kind, int color) {
@@ -63,12 +98,19 @@ public final class BrutalistUi {
             paint.setStyle(Paint.Style.FILL);
         }
 
+        public void setGlyph(int kind, int color) {
+            if (this.kind != kind || paint.getColor() != color) {
+                this.kind = kind;
+                paint.setColor(color);
+                invalidate();
+            }
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float u = Math.min(getWidth(), getHeight()) / 16f;
             if (kind == GLYPH_DIR) {
-                // Crisp folder outline + inner bar
                 r(canvas, u, 1, 3, 5, 2);
                 r(canvas, u, 1, 5, 14, 1);
                 r(canvas, u, 1, 5, 1, 9);
@@ -182,19 +224,22 @@ public final class BrutalistUi {
                                            String title, String subtitle, String btnLabel,
                                            Palette p, View.OnClickListener onRowClick,
                                            View.OnClickListener onActionClick) {
+        ListRowHolder h = createListRow(ctx, p);
+        bindListRow(ctx, h, badgeText, badgeFilled, title, subtitle, btnLabel, p, onRowClick, onActionClick);
+        return h.root;
+    }
+
+    public static ListRowHolder createListRow(Context ctx, Palette p) {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackground(box(p.bg, p.fg, dp(ctx, 2)));
         row.setPadding(dp(ctx, 10), dp(ctx, 9), dp(ctx, 10), dp(ctx, 9));
-        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rowLp.bottomMargin = dp(ctx, 8);
-        row.setLayoutParams(rowLp);
+        row.setLayoutParams(new AbsListView.LayoutParams(
+                AbsListView.LayoutParams.MATCH_PARENT, AbsListView.LayoutParams.WRAP_CONTENT));
 
-        TextView badge = monoText(ctx, badgeText, 10f, true, badgeFilled ? p.invFg : p.fg);
+        TextView badge = monoText(ctx, "", 10f, true, p.fg);
         badge.setGravity(Gravity.CENTER);
-        badge.setBackground(box(badgeFilled ? p.invBg : p.bg, p.fg, dp(ctx, 2)));
         badge.setPadding(dp(ctx, 6), dp(ctx, 4), dp(ctx, 6), dp(ctx, 4));
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                 dp(ctx, 44), LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -209,30 +254,51 @@ public final class BrutalistUi {
         infoLp.rightMargin = dp(ctx, 8);
         infoCol.setLayoutParams(infoLp);
 
-        TextView tView = monoText(ctx, title, 12.5f, true, p.fg);
-        TextView sView = monoText(ctx, subtitle, 10.5f, false, p.fg);
+        TextView tView = monoText(ctx, "", 12.5f, true, p.fg);
+        TextView sView = monoText(ctx, "", 10.5f, false, p.fg);
         sView.setAlpha(0.78f);
         sView.setPadding(0, dp(ctx, 2), 0, 0);
         infoCol.addView(tView);
         infoCol.addView(sView);
         row.addView(infoCol);
 
-        Button actBtn = actionButton(ctx, btnLabel, false, p);
-        actBtn.setOnClickListener(onActionClick);
+        Button actBtn = actionButton(ctx, "ACT", false, p);
+        actBtn.setFocusable(false);
+        actBtn.setFocusableInTouchMode(false);
         row.addView(actBtn);
 
-        row.setOnClickListener(onRowClick);
-        return row;
+        ListRowHolder holder = new ListRowHolder(row, badge, tView, sView, actBtn);
+        row.setTag(holder);
+        return holder;
     }
 
-    public static LinearLayout fileIconTile(Context ctx, boolean isDir, String name, String meta,
-                                            Palette p, View.OnClickListener onTileClick,
-                                            View.OnClickListener onActionClick) {
+    public static void bindListRow(Context ctx, ListRowHolder h, String badgeText, boolean badgeFilled,
+                                   String title, String subtitle, String btnLabel,
+                                   Palette p, View.OnClickListener onRowClick,
+                                   View.OnClickListener onActionClick) {
+        h.root.setBackground(box(p.bg, p.fg, dp(ctx, 2)));
+        h.badge.setText(badgeText);
+        h.badge.setTextColor(badgeFilled ? p.invFg : p.fg);
+        h.badge.setBackground(box(badgeFilled ? p.invBg : p.bg, p.fg, dp(ctx, 2)));
+        h.title.setText(title);
+        h.title.setTextColor(p.fg);
+        h.subtitle.setText(subtitle);
+        h.subtitle.setTextColor(p.fg);
+        h.actBtn.setText(btnLabel);
+        h.actBtn.setTextColor(p.fg);
+        h.actBtn.setBackground(box(p.bg, p.fg, dp(ctx, 2)));
+        h.actBtn.setOnClickListener(onActionClick);
+        h.root.setOnClickListener(onRowClick);
+    }
+
+    public static IconTileHolder createIconTile(Context ctx, int heightPx, Palette p) {
         LinearLayout tile = new LinearLayout(ctx);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER_HORIZONTAL);
         tile.setBackground(box(p.bg, p.fg, dp(ctx, 2)));
         tile.setPadding(dp(ctx, 6), dp(ctx, 6), dp(ctx, 6), dp(ctx, 8));
+        tile.setLayoutParams(new AbsListView.LayoutParams(
+                AbsListView.LayoutParams.MATCH_PARENT, heightPx));
 
         LinearLayout topRow = new LinearLayout(ctx);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -242,32 +308,48 @@ public final class BrutalistUi {
 
         TextView actTag = monoText(ctx, "...", 10f, true, p.fg);
         actTag.setBackground(box(p.bg, p.fg, dp(ctx, 1)));
-        actTag.setPadding(dp(ctx, 5), dp(ctx, 1), dp(ctx, 5), dp(ctx, 1));
-        actTag.setOnClickListener(onActionClick);
+        actTag.setPadding(dp(ctx, 6), dp(ctx, 2), dp(ctx, 6), dp(ctx, 2));
         topRow.addView(actTag);
         tile.addView(topRow);
 
-        PixelGlyphView glyph = new PixelGlyphView(ctx, glyphKindFor(isDir, name), p.fg);
+        PixelGlyphView glyph = new PixelGlyphView(ctx, GLYPH_FILE, p.fg);
         LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(dp(ctx, 32), dp(ctx, 32));
         gLp.topMargin = dp(ctx, 2);
         gLp.bottomMargin = dp(ctx, 5);
         glyph.setLayoutParams(gLp);
         tile.addView(glyph);
 
-        TextView nameView = monoText(ctx, name, 10.5f, true, p.fg);
+        TextView nameView = monoText(ctx, "", 10.5f, true, p.fg);
         nameView.setGravity(Gravity.CENTER);
         nameView.setMaxLines(2);
+        nameView.setMinLines(2);
         nameView.setEllipsize(TextUtils.TruncateAt.END);
         tile.addView(nameView);
 
-        TextView metaView = monoText(ctx, meta, 9f, false, p.fg);
+        TextView metaView = monoText(ctx, "", 9f, false, p.fg);
         metaView.setAlpha(0.76f);
         metaView.setGravity(Gravity.CENTER);
         metaView.setSingleLine(true);
         metaView.setPadding(0, dp(ctx, 2), 0, 0);
         tile.addView(metaView);
 
-        tile.setOnClickListener(onTileClick);
-        return tile;
+        IconTileHolder holder = new IconTileHolder(tile, actTag, glyph, nameView, metaView);
+        tile.setTag(holder);
+        return holder;
+    }
+
+    public static void bindIconTile(Context ctx, IconTileHolder h, boolean isDir, String name, String meta,
+                                    Palette p, View.OnClickListener onTileClick,
+                                    View.OnClickListener onActionClick) {
+        h.root.setBackground(box(p.bg, p.fg, dp(ctx, 2)));
+        h.actTag.setTextColor(p.fg);
+        h.actTag.setBackground(box(p.bg, p.fg, dp(ctx, 1)));
+        h.actTag.setOnClickListener(onActionClick);
+        h.glyph.setGlyph(glyphKindFor(isDir, name), p.fg);
+        h.name.setText(name);
+        h.name.setTextColor(p.fg);
+        h.meta.setText(meta);
+        h.meta.setTextColor(p.fg);
+        h.root.setOnClickListener(onTileClick);
     }
 }

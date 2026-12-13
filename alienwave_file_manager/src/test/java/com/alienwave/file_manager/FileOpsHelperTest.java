@@ -39,6 +39,11 @@ public class FileOpsHelperTest {
         List<File> filtered = FileOpsHelper.listEntries(root, true, "apk", FileOpsHelper.SORT_NAME);
         assertEquals(1, filtered.size());
         assertEquals("app.apk", filtered.get(0).getName());
+
+        List<FileOpsHelper.FileEntry> snap = FileOpsHelper.snapshotDirectory(root, false);
+        assertEquals(3, snap.size());
+        List<FileOpsHelper.FileEntry> sortedBySize = FileOpsHelper.filterAndSortEntries(snap, "", FileOpsHelper.SORT_SIZE);
+        assertTrue(sortedBySize.get(0).isDirectory);
     }
 
     @Test

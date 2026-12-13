@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Pure Java storage listing, sorting, filtering, MIME, and file operation helpers.
+ * Pure Java storage listing, snapshot sorting, filtering, MIME, and file operation helpers.
  */
 public final class FileOpsHelper {
 
@@ -23,10 +23,37 @@ public final class FileOpsHelper {
     public static final int SORT_SIZE = 1;
     public static final int SORT_DATE = 2;
 
+    /**
+     * Immutable directory entry snapshot so stat() is invoked once per file
+     * rather than repeatedly during sorting and view binding.
+     */
+    public static final class FileEntry {
+        public final File file;
+        public final String name;
+        public final boolean isDirectory;
+        public final long sizeBytes;
+        public final long lastModifiedMs;
+
+        public FileEntry(File file, String name, boolean isDirectory, long sizeBytes, long lastModifiedMs) {
+            this.file = file;
+            this.name = name;
+            this.isDirectory = isDirectory;
+            this.sizeBytes = sizeBytes;
+            this.lastModifiedMs = lastModifiedMs;
+        }
+
+        public static FileEntry fromFile(File f) {
+            boolean dir = f.isDirectory();
+            long size = dir ? 0L : f.length();
+            long mtime = f.lastModified();
+            return new FileEntry(f, f.getName(), dir, size, mtime);
+        }
+    }
+
     private FileOpsHelper() {
     }
 
-    public static List<File> listEntries(File dir, boolean showHidden, String query, final int sortMode) {
+    public static List<FileEntry> snapshotDirectory(File dir, boolean showHidden) {
         if (dir == null || !dir.isDirectory()) {
             return Collections.emptyList();
         }
@@ -34,42 +61,60 @@ public final class FileOpsHelper {
         if (raw == null || raw.length == 0) {
             return Collections.emptyList();
         }
-        String q = query == null ? "" : query.trim().toLowerCase(Locale.US);
-        List<File> out = new ArrayList<>(raw.length);
+        List<FileEntry> out = new ArrayList<>(raw.length);
         for (File f : raw) {
             String name = f.getName();
             if (!showHidden && name.startsWith(".")) {
                 continue;
             }
-            if (!q.isEmpty() && !name.toLowerCase(Locale.US).contains(q)) {
+            out.add(FileEntry.fromFile(f));
+        }
+        return out;
+    }
+
+    public static List<FileEntry> filterAndSortEntries(List<FileEntry> snapshot, String query, final int sortMode) {
+        if (snapshot == null || snapshot.isEmpty()) {
+            return Collections.emptyList();
+        }
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.US);
+        List<FileEntry> out = new ArrayList<>(snapshot.size());
+        for (FileEntry e : snapshot) {
+            if (!q.isEmpty() && !e.name.toLowerCase(Locale.US).contains(q)) {
                 continue;
             }
-            out.add(f);
+            out.add(e);
         }
 
-        Collections.sort(out, new Comparator<File>() {
+        Collections.sort(out, new Comparator<FileEntry>() {
             @Override
-            public int compare(File a, File b) {
-                boolean da = a.isDirectory();
-                boolean db = b.isDirectory();
-                if (da != db) {
-                    return da ? -1 : 1;
+            public int compare(FileEntry a, FileEntry b) {
+                if (a.isDirectory != b.isDirectory) {
+                    return a.isDirectory ? -1 : 1;
                 }
                 if (sortMode == SORT_SIZE) {
-                    int cmp = Long.compare(b.length(), a.length());
+                    int cmp = Long.compare(b.sizeBytes, a.sizeBytes);
                     if (cmp != 0) {
                         return cmp;
                     }
                 } else if (sortMode == SORT_DATE) {
-                    int cmp = Long.compare(b.lastModified(), a.lastModified());
+                    int cmp = Long.compare(b.lastModifiedMs, a.lastModifiedMs);
                     if (cmp != 0) {
                         return cmp;
                     }
                 }
-                return a.getName().compareToIgnoreCase(b.getName());
+                return a.name.compareToIgnoreCase(b.name);
             }
         });
         return out;
+    }
+
+    public static List<File> listEntries(File dir, boolean showHidden, String query, int sortMode) {
+        List<FileEntry> sorted = filterAndSortEntries(snapshotDirectory(dir, showHidden), query, sortMode);
+        List<File> files = new ArrayList<>(sorted.size());
+        for (FileEntry e : sorted) {
+            files.add(e.file);
+        }
+        return files;
     }
 
     public static String sanitizeEntryName(String raw) {

@@ -17,61 +17,96 @@ import android.widget.ImageView;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Dependency-less thumbnail and EXIF-aware full image loader backed by LruCache.
+ * Dependency-less LIFO thumbnail and EXIF-aware full image loader backed by LruCache.
  */
 public final class ThumbLoader {
 
+    private static final class LifoDeque extends LinkedBlockingDeque<Runnable> {
+        @Override
+        public boolean offer(Runnable r) {
+            return offerFirst(r);
+        }
+    }
+
     private final LruCache<String, Bitmap> cache;
-    private final ExecutorService executor = Executors.newFixedThreadPool(3);
+    private final ExecutorService executor;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     public ThumbLoader() {
         int maxKb = (int) (Runtime.getRuntime().maxMemory() / 1024L);
-        int cacheKb = Math.min(16 * 1024, Math.max(2048, maxKb / 8));
+        int cacheKb = Math.min(24 * 1024, Math.max(4096, maxKb / 6));
         cache = new LruCache<String, Bitmap>(cacheKb) {
             @Override
             protected int sizeOf(String key, Bitmap value) {
                 return Math.max(1, value.getByteCount() / 1024);
             }
         };
+        int threads = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors()));
+        executor = new ThreadPoolExecutor(
+                threads, threads, 30L, TimeUnit.SECONDS, new LifoDeque());
     }
 
     public void loadThumbnail(final Context ctx, final MediaIndexHelper.MediaItem item, final ImageView target) {
         if (item == null || item.contentUri == null) {
+            target.setTag(null);
             target.setImageDrawable(null);
             return;
         }
         final String key = (item.isVideo ? "V:" : "I:") + item.id;
-        target.setTag(key);
+        Object currentTag = target.getTag();
 
         Bitmap cached = cache.get(key);
         if (cached != null && !cached.isRecycled()) {
-            target.setImageBitmap(cached);
+            target.setTag(key);
+            if (!key.equals(currentTag) || target.getDrawable() == null) {
+                target.setImageBitmap(cached);
+            }
             return;
         }
+
+        if (key.equals(currentTag) && target.getDrawable() != null) {
+            return;
+        }
+        target.setTag(key);
         target.setImageDrawable(null);
 
-        final ContentResolver resolver = ctx.getContentResolver();
+        final ContentResolver resolver = ctx.getApplicationContext().getContentResolver();
+        final WeakReference<ImageView> ref = new WeakReference<>(target);
         executor.execute(new Runnable() {
             @Override
             public void run() {
-                Bitmap bmp = decodeThumbnail(resolver, item);
-                if (bmp != null) {
-                    cache.put(key, bmp);
-                    final Bitmap ready = bmp;
-                    mainHandler.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (key.equals(target.getTag())) {
-                                target.setImageBitmap(ready);
-                            }
-                        }
-                    });
+                ImageView iv = ref.get();
+                if (iv == null || !key.equals(iv.getTag())) {
+                    return;
                 }
+                Bitmap cachedAgain = cache.get(key);
+                final Bitmap bmp = (cachedAgain != null && !cachedAgain.isRecycled())
+                        ? cachedAgain
+                        : decodeThumbnail(resolver, item);
+                if (bmp == null) {
+                    return;
+                }
+                cache.put(key, bmp);
+                iv = ref.get();
+                if (iv == null || !key.equals(iv.getTag())) {
+                    return;
+                }
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        ImageView view = ref.get();
+                        if (view != null && key.equals(view.getTag())) {
+                            view.setImageBitmap(bmp);
+                        }
+                    }
+                });
             }
         });
     }
@@ -98,17 +133,23 @@ public final class ThumbLoader {
         target.setTag(key);
         target.setImageDrawable(null);
 
-        final ContentResolver resolver = ctx.getContentResolver();
+        final ContentResolver resolver = ctx.getApplicationContext().getContentResolver();
+        final WeakReference<ImageView> ref = new WeakReference<>(target);
         executor.execute(new Runnable() {
             @Override
             public void run() {
+                ImageView iv = ref.get();
+                if (iv == null || !key.equals(iv.getTag())) {
+                    return;
+                }
                 final Bitmap bmp = decodeSampledBitmap(resolver, uri, 1600);
                 if (bmp != null) {
                     mainHandler.post(new Runnable() {
                         @Override
                         public void run() {
-                            if (key.equals(target.getTag())) {
-                                target.setImageBitmap(bmp);
+                            ImageView view = ref.get();
+                            if (view != null && key.equals(view.getTag())) {
+                                view.setImageBitmap(bmp);
                             }
                         }
                     });
