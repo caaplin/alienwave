@@ -867,7 +867,7 @@ public class MainActivity extends Activity {
                     ExifInterface exif = new ExifInterface(in);
                     String model = exif.getAttribute(ExifInterface.TAG_MODEL);
                     String dt = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL);
-                    String iso = exif.getAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY);
+                    String iso = exif.getAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS);
                     String fnum = exif.getAttribute(ExifInterface.TAG_F_NUMBER);
                     if (model != null) {
                         sb.append("\nCamera: ").append(model);
