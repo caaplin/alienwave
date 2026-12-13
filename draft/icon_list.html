@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave Icons — Size Preview</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F4F4F4;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      min-height: 100vh;
+      padding: 24px 20px 64px;
+      line-height: 1.45;
+    }
+
+    .page-header {
+      max-width: 1100px;
+      margin: 0 auto 22px;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .page-header p {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-top: 3px;
+    }
+
+    .jump-nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .jump-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 2px solid var(--fg);
+      padding: 5px 10px;
+    }
+
+    .jump-nav a:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .toolbar {
+      max-width: 1100px;
+      margin: 0 auto 24px;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--fg);
+      background: var(--bg);
+      color: var(--fg);
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+
+    .tool-btn.active {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    input[type="range"].brutal-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 150px;
+      height: 12px;
+      background: var(--bg);
+      border: 2px solid var(--fg);
+      outline: none;
+    }
+
+    input[type="range"].brutal-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 16px;
+      background: var(--fg);
+      border: 2px solid var(--bg);
+      cursor: pointer;
+    }
+
+    .feed {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .icon-card {
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px solid var(--fg);
+      padding-bottom: 10px;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .var-tag {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 4px 10px;
+    }
+
+    .icon-title {
+      font-family: var(--font-mono);
+      font-size: 1.12rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .icon-meta {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .size-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 18px;
+      padding: 14px;
+      border: 2px solid var(--fg);
+      background: var(--bg);
+    }
+
+    .size-strip.dark-bg {
+      background: #000000;
+      color: #FFFFFF;
+    }
+
+    .size-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .icon-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px dashed rgba(0, 0, 0, 0.25);
+      background: #FFFFFF;
+      padding: 4px;
+    }
+
+    .size-strip.dark-bg .icon-box {
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .icon-img {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .size-strip.smooth .icon-img {
+      image-rendering: auto;
+    }
+
+    .size-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .size-sub {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      opacity: 0.78;
+      text-align: center;
+    }
+
+    .adaptive-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      margin-left: auto;
+    }
+
+    .adaptive-frame {
+      width: 108px;
+      height: 108px;
+      background: #FFFFFF;
+      border: 2px solid var(--fg);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .adaptive-safe {
+      width: 72px;
+      height: 72px;
+      border: 1px dashed #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .adaptive-safe img {
+      width: 64px;
+      height: 64px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div>
+      <h1>Alienwave Icons · Size Preview</h1>
+      <p>7 Icons in icons/ · 24x24 Source · Multi-Scale &amp; Adaptive Safe-Zone</p>
+    </div>
+    <nav class="jump-nav" aria-label="Jump to icon">
+      <a href="#icon_calculator">Calculator</a>
+      <a href="#icon_caller">Caller</a>
+      <a href="#icon_clock">Clock</a>
+      <a href="#icon_contacts">Contacts</a>
+      <a href="#icon_files">Files</a>
+      <a href="#icon_gallery">Gallery</a>
+      <a href="#icon_settings">Settings</a>
+    </nav>
+  </header>
+
+  <section class="toolbar" aria-label="Preview controls">
+    <div class="tool-group">
+      <span>Scaling:</span>
+      <button type="button" class="tool-btn active" id="pixelBtn">Pixelated</button>
+      <button type="button" class="tool-btn" id="smoothBtn">Smooth</button>
+      <button type="button" class="tool-btn" id="bgBtn">Dark Surface</button>
+    </div>
+    <div class="tool-group">
+      <label for="customRange">Custom Size: <span id="customVal">120PX</span></label>
+      <input type="range" class="brutal-range" id="customRange" min="16" max="192" step="4" value="120" />
+    </div>
+  </section>
+
+  <main class="feed" id="feed"></main>
+
+  <script>
+    (function () {
+      const icons = [
+        { id: "icon_calculator", name: "Calculator", file: "icon_calculator.png", bytes: 230, target: "alienwave_calculator (planned)" },
+        { id: "icon_caller", name: "Phone Caller", file: "icon_caller.png", bytes: 285, target: "alienwave_phone_caller" },
+        { id: "icon_clock", name: "Clock", file: "icon_clock.png", bytes: 270, target: "alienwave_clock" },
+        { id: "icon_contacts", name: "Contacts", file: "icon_contacts.png", bytes: 255, target: "alienwave_contacts" },
+        { id: "icon_files", name: "File Manager", file: "icon_files.png", bytes: 202, target: "alienwave_file_manager" },
+        { id: "icon_gallery", name: "Gallery", file: "icon_gallery.png", bytes: 243, target: "alienwave_gallery (planned)" },
+        { id: "icon_settings", name: "Settings", file: "icon_settings.png", bytes: 260, target: "alienwave_settings (active)" }
+      ];
+
+      const fixedSizes = [
+        { px: 16, note: "Inline" },
+        { px: 24, note: "1x Native" },
+        { px: 36, note: "1.5x" },
+        { px: 48, note: "2x Web" },
+        { px: 72, note: "3x HDPI" },
+        { px: 96, note: "4x XHDPI" },
+        { px: 144, note: "6x XXHDPI" }
+      ];
+
+      const feed = document.getElementById("feed");
+      const pixelBtn = document.getElementById("pixelBtn");
+      const smoothBtn = document.getElementById("smoothBtn");
+      const bgBtn = document.getElementById("bgBtn");
+      const customRange = document.getElementById("customRange");
+      const customVal = document.getElementById("customVal");
+
+      let smooth = false;
+      let darkBg = false;
+      let customPx = 120;
+
+      function render() {
+        feed.innerHTML = icons.map(function (ic) {
+          const src = "../icons/" + ic.file;
+          const slots = fixedSizes.map(function (s) {
+            return (
+              '<div class="size-slot">' +
+                '<div class="icon-box">' +
+                  '<img class="icon-img" src="' + src + '" width="' + s.px + '" height="' + s.px + '" alt="' + ic.name + ' at ' + s.px + 'px" />' +
+                '</div>' +
+                '<span class="size-label">' + s.px + 'px</span>' +
+                '<span class="size-sub">' + s.note + '</span>' +
+              '</div>'
+            );
+          }).join("");
+
+          const customSlot =
+            '<div class="size-slot">' +
+              '<div class="icon-box">' +
+                '<img class="icon-img" data-custom-img="1" src="' + src + '" width="' + customPx + '" height="' + customPx + '" alt="' + ic.name + ' custom size" />' +
+              '</div>' +
+              '<span class="size-label" data-custom-lbl="1">' + customPx + 'px</span>' +
+              '<span class="size-sub">Custom</span>' +
+            '</div>';
+
+          const adaptiveSlot =
+            '<div class="adaptive-slot">' +
+              '<div class="adaptive-frame">' +
+                '<div class="adaptive-safe">' +
+                  '<img class="icon-img" src="' + src + '" width="64" height="64" alt="' + ic.name + ' adaptive safe zone" />' +
+                '</div>' +
+              '</div>' +
+              '<span class="size-label">108dp Adaptive</span>' +
+              '<span class="size-sub">72dp Safe Box</span>' +
+            '</div>';
+
+          return (
+            '<article class="icon-card" id="' + ic.id + '">' +
+              '<div class="card-head">' +
+                '<div class="card-title-wrap">' +
+                  '<span class="var-tag">' + ic.file + '</span>' +
+                  '<h2 class="icon-title">' + ic.name + '</h2>' +
+                '</div>' +
+                '<span class="icon-meta">24x24 PNG · ' + ic.bytes + ' B · ' + ic.target + '</span>' +
+              '</div>' +
+              '<div class="size-strip' + (smooth ? ' smooth' : '') + (darkBg ? ' dark-bg' : '') + '">' +
+                slots +
+                customSlot +
+                adaptiveSlot +
+              '</div>' +
+            '</article>'
+          );
+        }).join("");
+      }
+
+      pixelBtn.onclick = function () {
+        smooth = false;
+        pixelBtn.classList.add("active");
+        smoothBtn.classList.remove("active");
+        document.querySelectorAll(".size-strip").forEach(function (el) { el.classList.remove("smooth"); });
+      };
+
+      smoothBtn.onclick = function () {
+        smooth = true;
+        smoothBtn.classList.add("active");
+        pixelBtn.classList.remove("active");
+        document.querySelectorAll(".size-strip").forEach(function (el) { el.classList.add("smooth"); });
+      };
+
+      bgBtn.onclick = function () {
+        darkBg = !darkBg;
+        bgBtn.classList.toggle("active", darkBg);
+        document.querySelectorAll(".size-strip").forEach(function (el) { el.classList.toggle("dark-bg", darkBg); });
+      };
+
+      customRange.oninput = function (e) {
+        customPx = Number(e.target.value);
+        customVal.textContent = customPx + "PX";
+        document.querySelectorAll("[data-custom-img]").forEach(function (img) {
+          img.setAttribute("width", customPx);
+          img.setAttribute("height", customPx);
+        });
+        document.querySelectorAll("[data-custom-lbl]").forEach(function (lbl) {
+          lbl.textContent = customPx + "px";
+        });
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>
