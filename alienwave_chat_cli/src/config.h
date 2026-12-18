@@ -15,6 +15,7 @@ typedef struct {
     char default_target[AWCHAT_MAX_TARGET];
     char format[AWCHAT_MAX_FMT];
     int timeout_ms;
+    int tls_insecure;
 } AwConfig;
 
 void awchat_config_init(AwConfig *cfg);

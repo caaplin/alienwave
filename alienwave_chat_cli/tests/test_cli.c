@@ -33,6 +33,7 @@ static void test_config_roundtrip(void) {
     snprintf(w.default_target, sizeof(w.default_target), "uid_01");
     snprintf(w.format, sizeof(w.format), "plain");
     w.timeout_ms = 9000;
+    w.tls_insecure = 1;
     assert(awchat_config_save(explicit_cfg, &w) == 0);
 
     AwConfig r;
@@ -42,6 +43,7 @@ static void test_config_roundtrip(void) {
     assert(strcmp(r.default_target, "uid_01") == 0);
     assert(strcmp(r.format, "plain") == 0);
     assert(r.timeout_ms == 9000);
+    assert(r.tls_insecure == 1);
 
     unlink(explicit_cfg);
     rmdir(dir);
@@ -50,16 +52,30 @@ static void test_config_roundtrip(void) {
 static void test_url_parsing(void) {
     AwParsedUrl u;
     char err[128];
+    char host_hdr[128];
+
     assert(awchat_parse_url("http://192.168.1.40:8080/sub/", &u, err, sizeof(err)) == 0);
     assert(strcmp(u.host, "192.168.1.40") == 0);
     assert(u.port == 8080);
+    assert(u.is_tls == 0);
     assert(strcmp(u.base_path, "/sub") == 0);
+    awchat_format_host_header(&u, host_hdr, sizeof(host_hdr));
+    assert(strcmp(host_hdr, "192.168.1.40:8080") == 0);
 
-    assert(awchat_parse_url("ws://[::1]:9000", &u, err, sizeof(err)) == 0);
+    assert(awchat_parse_url("https://chat.example.com/api/", &u, err, sizeof(err)) == 0);
+    assert(strcmp(u.host, "chat.example.com") == 0);
+    assert(u.port == 443);
+    assert(u.is_tls == 1);
+    assert(strcmp(u.base_path, "/api") == 0);
+    awchat_format_host_header(&u, host_hdr, sizeof(host_hdr));
+    assert(strcmp(host_hdr, "chat.example.com") == 0);
+
+    assert(awchat_parse_url("wss://[::1]:9000", &u, err, sizeof(err)) == 0);
     assert(strcmp(u.host, "::1") == 0);
     assert(u.port == 9000);
+    assert(u.is_tls == 1);
 
-    assert(awchat_parse_url("https://chat.example.com", &u, err, sizeof(err)) != 0);
+    assert(awchat_parse_url("ftp://chat.example.com", &u, err, sizeof(err)) != 0);
 }
 
 static void test_json_helpers(void) {

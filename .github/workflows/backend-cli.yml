@@ -33,16 +33,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install musl toolchain
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Install OpenSSL dev toolchain
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev
 
-      - name: Build and test with glibc cc
+      - name: Build and test zero-dep C99 glibc CLI
         run: make -C alienwave_chat_cli all test
 
-      - name: Clean and verify static musl build
+      - name: Verify OpenSSL glibc CLI build
+        run: make -C alienwave_chat_cli ssl
+
+      - name: Build 100% static musl + OpenSSL CLI binary in Alpine
         run: |
-          make -C alienwave_chat_cli clean
-          make -C alienwave_chat_cli musl
+          docker run --rm -v "$PWD/alienwave_chat_cli:/src" -w /src alpine:3.20 sh -c "
+            apk add --no-cache build-base openssl-dev openssl-libs-static >/dev/null &&
+            make clean musl-ssl &&
+            ./awchat -h >/dev/null &&
+            chown $(id -u):$(id -g) awchat src/*.o
+          "
           file alienwave_chat_cli/awchat
 
       - name: Upload static musl CLI binary artifact
@@ -118,4 +125,53 @@ jobs:
           wait "$WAIT_PID"
           grep -q 'ws frame through docker' /tmp/bot_wait.out
 
-          echo "Docker + Rust Backend + POSIX C CLI e2e verification PASSED."
+          # Verify static musl+OpenSSL awchat over HTTPS & WSS via TLS proxy to Docker
+          openssl req -x509 -newkey rsa:2048 -nodes \
+            -keyout /tmp/ci_k.pem -out /tmp/ci_c.pem -days 1 -subj "/CN=localhost" >/dev/null 2>&1
+          python3 - <<'PY' &
+          import socket, ssl, threading
+          ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+          ctx.load_cert_chain("/tmp/ci_c.pem", "/tmp/ci_k.pem")
+          srv = socket.socket()
+          srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+          srv.bind(("127.0.0.1", 18443))
+          srv.listen(16)
+          def pipe(a, b):
+              try:
+                  while True:
+                      d = a.recv(4096)
+                      if not d: break
+                      b.sendall(d)
+              except Exception: pass
+              finally:
+                  try: a.close()
+                  except Exception: pass
+                  try: b.close()
+                  except Exception: pass
+          while True:
+              c, _ = srv.accept()
+              def handle(cs):
+                  try:
+                      s = ctx.wrap_socket(cs, server_side=True)
+                      u = socket.create_connection(("127.0.0.1", 18080))
+                      threading.Thread(target=pipe, args=(s, u), daemon=True).start()
+                      pipe(u, s)
+                  except Exception:
+                      cs.close()
+              threading.Thread(target=handle, args=(c,), daemon=True).start()
+          PY
+          TLS_PID=$!
+          sleep 1
+          mkdir -p /tmp/alice_tls
+          cp /tmp/awchat-bin/awchat /tmp/alice_tls/awchat
+          /tmp/alice_tls/awchat auth --url https://127.0.0.1:18443 --key "$KEY_ALICE" --target edge-ai --insecure
+          /tmp/alice_tls/awchat health | grep -q '"sqlite":true'
+          /tmp/bot/awchat --plain wait --timeout 5000 > /tmp/bot_tls_wait.out &
+          W2=$!
+          sleep 1
+          /tmp/alice_tls/awchat send "https+wss verified" | grep -q '"ok":true'
+          wait "$W2"
+          grep -q 'https+wss verified' /tmp/bot_tls_wait.out
+          kill "$TLS_PID" >/dev/null 2>&1 || true
+
+          echo "Docker + Rust Backend + POSIX C CLI (HTTP+WS & HTTPS+WSS) e2e verification PASSED."

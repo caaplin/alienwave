@@ -51,6 +51,7 @@ void awchat_config_init(AwConfig *cfg) {
     memset(cfg, 0, sizeof(*cfg));
     safe_copy(cfg->format, sizeof(cfg->format), "jsonl");
     cfg->timeout_ms = 15000;
+    cfg->tls_insecure = 0;
 }
 
 static int dirname_of(const char *path, char *out, size_t out_sz) {
@@ -127,6 +128,8 @@ int awchat_config_load(const char *path, AwConfig *cfg) {
         } else if (strcmp(key, "timeout_ms") == 0 && val[0] != '\0') {
             int t = atoi(val);
             if (t >= 500 && t <= 600000) cfg->timeout_ms = t;
+        } else if (strcmp(key, "tls_insecure") == 0) {
+            cfg->tls_insecure = (strcmp(val, "true") == 0 || strcmp(val, "1") == 0 || strcmp(val, "yes") == 0) ? 1 : 0;
         }
     }
 
@@ -157,6 +160,9 @@ int awchat_config_save(const char *path, const AwConfig *cfg) {
     }
     fprintf(fp, "format: %s\n", cfg->format[0] ? cfg->format : "jsonl");
     fprintf(fp, "timeout_ms: %d\n", cfg->timeout_ms > 0 ? cfg->timeout_ms : 15000);
+    if (cfg->tls_insecure) {
+        fprintf(fp, "tls_insecure: true\n");
+    }
 
     if (fflush(fp) != 0) {
         fclose(fp);

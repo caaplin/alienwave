@@ -4,7 +4,6 @@
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -160,15 +159,15 @@ int awchat_ws_connect(
     const AwParsedUrl *url,
     const char *api_key,
     int timeout_ms,
+    int insecure,
     char *err_buf,
     size_t err_sz
 ) {
     memset(ws, 0, sizeof(*ws));
-    ws->fd = -1;
+    ws->conn.fd = -1;
+    ws->conn.helper_pid = -1;
 
-    int fd = awchat_tcp_connect(url->host, url->port, timeout_ms);
-    if (fd < 0) {
-        snprintf(err_buf, err_sz, "tcp connect failed");
+    if (awchat_conn_open(&ws->conn, url, timeout_ms, insecure, err_buf, err_sz) != 0) {
         return -1;
     }
 
@@ -183,6 +182,9 @@ int awchat_ws_connect(
     char route[600];
     snprintf(route, sizeof(route), "%s/ws", url->base_path);
 
+    char host_hdr[300];
+    awchat_format_host_header(url, host_hdr, sizeof(host_hdr));
+
     char auth_hdr[384];
     if (api_key && api_key[0] != '\0') {
         snprintf(auth_hdr, sizeof(auth_hdr), "Authorization: Bearer %s\r\n", api_key);
@@ -195,43 +197,34 @@ int awchat_ws_connect(
         req,
         sizeof(req),
         "GET %s HTTP/1.1\r\n"
-        "Host: %s:%u\r\n"
+        "Host: %s\r\n"
         "Upgrade: websocket\r\n"
         "Connection: Upgrade\r\n"
         "Sec-WebSocket-Key: %s\r\n"
         "Sec-WebSocket-Version: 13\r\n"
         "%s\r\n",
         route,
-        url->host,
-        (unsigned)url->port,
+        host_hdr,
         client_key,
         auth_hdr
     );
-    if (rlen <= 0 || awchat_write_all(fd, req, (size_t)rlen, timeout_ms) != 0) {
-        close(fd);
+    if (rlen <= 0 || awchat_conn_write_all(&ws->conn, req, (size_t)rlen, timeout_ms) != 0) {
+        awchat_conn_close(&ws->conn);
         snprintf(err_buf, err_sz, "ws handshake write failed");
         return -1;
     }
 
     size_t hdr_end_pos = 0;
     while (hdr_end_pos == 0) {
-        struct pollfd pfd;
-        pfd.fd = fd;
-        pfd.events = POLLIN;
-        pfd.revents = 0;
-        int pr;
-        do {
-            pr = poll(&pfd, 1, timeout_ms > 0 ? timeout_ms : 15000);
-        } while (pr < 0 && errno == EINTR);
-        if (pr <= 0 || ws->rx_len >= 16384) {
-            close(fd);
-            snprintf(err_buf, err_sz, "ws handshake timeout");
+        if (ws->rx_len >= 16384) {
+            awchat_conn_close(&ws->conn);
+            snprintf(err_buf, err_sz, "ws handshake header overflow");
             return -1;
         }
-        ssize_t n = read(fd, ws->rx_buf + ws->rx_len, 8192);
+        ssize_t n = awchat_conn_read(&ws->conn, ws->rx_buf + ws->rx_len, 8192, timeout_ms);
         if (n <= 0) {
-            close(fd);
-            snprintf(err_buf, err_sz, "ws handshake closed");
+            awchat_conn_close(&ws->conn);
+            snprintf(err_buf, err_sz, url->is_tls ? "wss handshake failed (verify/timeout)" : "ws handshake closed");
             return -1;
         }
         ws->rx_len += (size_t)n;
@@ -250,7 +243,7 @@ int awchat_ws_connect(
     hdr_copy[hlen] = '\0';
 
     if (strstr(hdr_copy, " 101 ") == NULL) {
-        close(fd);
+        awchat_conn_close(&ws->conn);
         snprintf(err_buf, err_sz, "ws upgrade rejected");
         return -1;
     }
@@ -258,7 +251,7 @@ int awchat_ws_connect(
     char srv_accept[128];
     if (find_header_ci(hdr_copy, hlen, "Sec-WebSocket-Accept", srv_accept, sizeof(srv_accept)) != 0 ||
         strcmp(srv_accept, expected_accept) != 0) {
-        close(fd);
+        awchat_conn_close(&ws->conn);
         snprintf(err_buf, err_sz, "ws accept mismatch");
         return -1;
     }
@@ -268,12 +261,11 @@ int awchat_ws_connect(
         memmove(ws->rx_buf, ws->rx_buf + hdr_end_pos, leftover);
     }
     ws->rx_len = leftover;
-    ws->fd = fd;
     return 0;
 }
 
 static int ws_send_raw(AwWsClient *ws, unsigned char opcode, const unsigned char *payload, size_t len, int timeout_ms) {
-    if (!ws || ws->fd < 0 || ws->closed || len > AWCHAT_WS_MAX_FRAME) return -1;
+    if (!ws || ws->conn.fd < 0 || ws->closed || len > AWCHAT_WS_MAX_FRAME) return -1;
     unsigned char hdr[14];
     size_t hlen = 0;
     hdr[hlen++] = (unsigned char)(0x80U | (opcode & 0x0FU));
@@ -297,7 +289,7 @@ static int ws_send_raw(AwWsClient *ws, unsigned char opcode, const unsigned char
     for (size_t i = 0; i < len; i++) {
         frame[hlen + i] = payload[i] ^ mask[i % 4];
     }
-    int rc = awchat_write_all(ws->fd, frame, hlen + len, timeout_ms);
+    int rc = awchat_conn_write_all(&ws->conn, frame, hlen + len, timeout_ms);
     free(frame);
     return rc;
 }
@@ -312,32 +304,19 @@ int awchat_ws_send_ping(AwWsClient *ws, int timeout_ms) {
 
 static int ws_fill_rx(AwWsClient *ws, int timeout_ms) {
     if (ws->rx_len >= AWCHAT_WS_RX_CAP) return -1;
-    struct pollfd pfd;
-    pfd.fd = ws->fd;
-    pfd.events = POLLIN;
-    pfd.revents = 0;
-    int pr;
-    do {
-        pr = poll(&pfd, 1, timeout_ms);
-    } while (pr < 0 && errno == EINTR);
-    if (pr == 0) return 2;
-    if (pr < 0) return -1;
-
-    ssize_t n = read(ws->fd, ws->rx_buf + ws->rx_len, AWCHAT_WS_RX_CAP - ws->rx_len);
+    ssize_t n = awchat_conn_read(&ws->conn, ws->rx_buf + ws->rx_len, AWCHAT_WS_RX_CAP - ws->rx_len, timeout_ms);
+    if (n == -2) return 2;
     if (n == 0) {
         ws->closed = 1;
         return 1;
     }
-    if (n < 0) {
-        if (errno == EINTR) return 2;
-        return -1;
-    }
+    if (n < 0) return -1;
     ws->rx_len += (size_t)n;
     return 0;
 }
 
 int awchat_ws_recv_text(AwWsClient *ws, char *out_buf, size_t out_cap, int timeout_ms) {
-    if (!ws || ws->fd < 0 || ws->closed || out_cap == 0) return 1;
+    if (!ws || ws->conn.fd < 0 || ws->closed || out_cap == 0) return 1;
 
     for (;;) {
         while (ws->rx_len < 2) {
@@ -411,12 +390,11 @@ int awchat_ws_recv_text(AwWsClient *ws, char *out_buf, size_t out_cap, int timeo
 }
 
 void awchat_ws_close(AwWsClient *ws) {
-    if (ws && ws->fd >= 0) {
+    if (ws && ws->conn.fd >= 0) {
         if (!ws->closed) {
             ws_send_raw(ws, 0x8, (const unsigned char *)"", 0, 1000);
         }
-        close(ws->fd);
-        ws->fd = -1;
+        awchat_conn_close(&ws->conn);
         ws->closed = 1;
     }
 }

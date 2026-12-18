@@ -1,6 +1,7 @@
 # Place this file as config.yaml directly next to the awchat binary.
-url: http://127.0.0.1:8080
+url: https://chat.example.com
 api_key: ak_replace_me
 default_target: uid_01
 format: jsonl
 timeout_ms: 15000
+tls_insecure: false

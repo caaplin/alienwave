@@ -6,7 +6,7 @@ SRCS = src/main.c src/config.c src/json_util.c src/http_posix.c src/ws_posix.c
 OBJS = $(SRCS:.c=.o)
 BIN = awchat
 
-.PHONY: all clean musl test
+.PHONY: all clean musl ssl musl-ssl test
 
 all: $(BIN)
 
@@ -16,8 +16,17 @@ $(BIN): $(OBJS)
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
 
+ssl:
+	$(MAKE) clean
+	$(MAKE) CFLAGS="$(CFLAGS) -DAWCHAT_USE_OPENSSL" LDFLAGS="$(LDFLAGS) -lssl -lcrypto" $(BIN)
+
 musl:
+	$(MAKE) clean
 	$(MAKE) CC=musl-gcc CFLAGS="$(CFLAGS) -static" $(BIN)
+
+musl-ssl:
+	$(MAKE) clean
+	$(MAKE) CFLAGS="$(CFLAGS) -static -DAWCHAT_USE_OPENSSL" LDFLAGS="$(LDFLAGS) -lssl -lcrypto" $(BIN)
 
 test: tests/test_cli
 	./tests/test_cli

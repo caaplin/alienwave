@@ -8,7 +8,7 @@
 #define AWCHAT_WS_MAX_FRAME 65536U
 
 typedef struct {
-    int fd;
+    AwConn conn;
     unsigned char rx_buf[AWCHAT_WS_RX_CAP];
     size_t rx_len;
     int closed;
@@ -23,6 +23,7 @@ int awchat_ws_connect(
     const AwParsedUrl *url,
     const char *api_key,
     int timeout_ms,
+    int insecure,
     char *err_buf,
     size_t err_sz
 );
