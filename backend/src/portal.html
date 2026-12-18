@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave Chat · Backend Portal</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0 !important; }
+    body {
+      font-family: var(--mono);
+      background: #F4F4F4;
+      color: var(--fg);
+      padding: 24px 16px 56px;
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .box {
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--fg);
+      padding-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 1.15rem; font-weight: 900; text-transform: uppercase; }
+    .tag {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 3px 8px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+    label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    input {
+      width: 100%;
+      border: 2px solid var(--fg);
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 9px 10px;
+      outline: none;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 580px) { .row { grid-template-columns: 1fr; } }
+    button {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--fg);
+      background: var(--bg);
+      color: var(--fg);
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    button.fill { background: var(--inv-bg); color: var(--inv-fg); }
+    button:hover { background: var(--inv-bg); color: var(--inv-fg); }
+    button.fill:hover { background: var(--bg); color: var(--fg); }
+    .key-box {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 2px solid var(--fg);
+      padding: 12px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .status {
+      border: 2px solid var(--fg);
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: none;
+    }
+    .status.show { display: block; }
+    .user-item {
+      border: 2px solid var(--fg);
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="box">
+      <div class="head">
+        <h1>Alienwave Chat · Registration Portal</h1>
+        <span class="tag" id="healthTag">CHECK HEALTH...</span>
+      </div>
+      <p style="font-size:0.82rem;">
+        Register a human or edge AI node using the server <code>MASTER_PASSWORD</code>, then copy the generated <code>api_key</code> or colocated <code>config.yaml</code> directly beside <code>awchat</code>.
+      </p>
+      <form id="regForm" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="row">
+          <div>
+            <label for="username">Username</label>
+            <input id="username" required placeholder="e.g. laptop-ai" autocomplete="off" />
+          </div>
+          <div>
+            <label for="masterPassword">Master Password</label>
+            <input id="masterPassword" type="password" required placeholder=".env MASTER_PASSWORD" />
+          </div>
+        </div>
+        <button type="submit" class="fill">Create User &amp; Generate API Key</button>
+      </form>
+
+      <div id="regStatus" class="status"></div>
+
+      <div id="resultWrap" style="display:none;flex-direction:column;gap:10px;">
+        <div class="key-box" id="keyBox" title="Click to copy api_key"></div>
+        <div class="row">
+          <button type="button" class="fill" id="copyKeyBtn">COPY API_KEY</button>
+          <button type="button" id="copyCfgBtn">COPY CONFIG.YAML</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="box">
+      <div class="head">
+        <h1>Master Admin</h1>
+        <span class="tag">.ENV GATED</span>
+      </div>
+      <div class="row">
+        <input id="adminMaster" type="password" placeholder="Master Password" />
+        <button type="button" class="fill" id="listUsersBtn">LOAD USERS</button>
+      </div>
+      <div id="adminStatus" class="status"></div>
+      <div id="usersList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const origin = window.location.origin;
+      const healthTag = document.getElementById("healthTag");
+      const regForm = document.getElementById("regForm");
+      const regStatus = document.getElementById("regStatus");
+      const resultWrap = document.getElementById("resultWrap");
+      const keyBox = document.getElementById("keyBox");
+      const copyKeyBtn = document.getElementById("copyKeyBtn");
+      const copyCfgBtn = document.getElementById("copyCfgBtn");
+      const adminMaster = document.getElementById("adminMaster");
+      const listUsersBtn = document.getElementById("listUsersBtn");
+      const adminStatus = document.getElementById("adminStatus");
+      const usersList = document.getElementById("usersList");
+
+      let lastCreated = null;
+
+      fetch("/healthz").then(r => r.json()).then(d => {
+        healthTag.textContent = d && d.ok ? "ONLINE · SQLITE OK" : "DEGRADED";
+      }).catch(() => {
+        healthTag.textContent = "OFFLINE";
+      });
+
+      function showStatus(el, msg) {
+        el.textContent = msg;
+        el.classList.add("show");
+      }
+
+      function fallbackCopy(txt) {
+        const ta = document.createElement("textarea");
+        ta.value = txt;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function copyText(txt, btn, idleLabel) {
+        const done = function () {
+          btn.textContent = "COPIED";
+          setTimeout(function () { btn.textContent = idleLabel; }, 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(done, function () {
+            fallbackCopy(txt);
+            done();
+          });
+        } else {
+          fallbackCopy(txt);
+          done();
+        }
+      }
+
+      function buildConfigYaml(rec) {
+        return (
+          "url: " + origin + "\n" +
+          "api_key: " + rec.api_key + "\n" +
+          "format: jsonl\n" +
+          "timeout_ms: 15000\n"
+        );
+      }
+
+      function renderResult(rec) {
+        lastCreated = rec;
+        keyBox.textContent =
+          "USER_ID: " + rec.user_id + "\n" +
+          "USERNAME: " + rec.username + "\n" +
+          "API_KEY: " + rec.api_key + "\n\n" +
+          "# Save as config.yaml next to ./awchat\n" +
+          buildConfigYaml(rec);
+        resultWrap.style.display = "flex";
+      }
+
+      keyBox.onclick = function () {
+        if (lastCreated) copyText(lastCreated.api_key, copyKeyBtn, "COPY API_KEY");
+      };
+      copyKeyBtn.onclick = function () {
+        if (lastCreated) copyText(lastCreated.api_key, copyKeyBtn, "COPY API_KEY");
+      };
+      copyCfgBtn.onclick = function () {
+        if (lastCreated) copyText(buildConfigYaml(lastCreated), copyCfgBtn, "COPY CONFIG.YAML");
+      };
+
+      regForm.onsubmit = async function (e) {
+        e.preventDefault();
+        regStatus.classList.remove("show");
+        const username = document.getElementById("username").value.trim();
+        const master_password = document.getElementById("masterPassword").value;
+        try {
+          const res = await fetch("/api/new_account", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, master_password })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showStatus(regStatus, "ERROR (" + res.status + "): " + (data.error || "request failed"));
+            return;
+          }
+          renderResult(data);
+          showStatus(regStatus, "CREATED @" + data.username + " (" + data.user_id + ")");
+        } catch (err) {
+          showStatus(regStatus, "NETWORK ERROR: " + err.message);
+        }
+      };
+
+      async function loadUsers() {
+        const master_password = adminMaster.value;
+        if (!master_password) {
+          showStatus(adminStatus, "Enter MASTER_PASSWORD");
+          return;
+        }
+        const res = await fetch("/api/admin/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ master_password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showStatus(adminStatus, "ERROR (" + res.status + "): " + (data.error || "denied"));
+          return;
+        }
+        adminStatus.classList.remove("show");
+        usersList.innerHTML = "";
+        (data.users || []).forEach(function (u) {
+          const row = document.createElement("div");
+          row.className = "user-item";
+          const info = document.createElement("span");
+          info.textContent = "@" + u.username + " (" + u.user_id + ")";
+          const btns = document.createElement("div");
+          btns.style.display = "flex";
+          btns.style.gap = "6px";
+
+          const rot = document.createElement("button");
+          rot.type = "button";
+          rot.textContent = "ROTATE KEY";
+          rot.onclick = async function () {
+            const rr = await fetch("/api/admin/rotate_key", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ master_password, user_id: u.user_id })
+            });
+            const rd = await rr.json();
+            if (rr.ok) {
+              renderResult(rd);
+              showStatus(adminStatus, "ROTATED KEY FOR @" + rd.username);
+            } else {
+              showStatus(adminStatus, "ERROR: " + (rd.error || rr.status));
+            }
+          };
+
+          const del = document.createElement("button");
+          del.type = "button";
+          del.textContent = "DELETE";
+          del.onclick = async function () {
+            const dr = await fetch("/api/admin/delete_user", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ master_password, user_id: u.user_id })
+            });
+            if (dr.ok) {
+              showStatus(adminStatus, "DELETED @" + u.username);
+              loadUsers();
+            }
+          };
+
+          btns.appendChild(rot);
+          btns.appendChild(del);
+          row.appendChild(info);
+          row.appendChild(btns);
+          usersList.appendChild(row);
+        });
+      }
+
+      listUsersBtn.onclick = loadUsers;
+    })();
+  </script>
+</body>
+</html>

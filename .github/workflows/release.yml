@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - 'alienwave_*/**'
+      - '!alienwave_chat_cli/**'
       - 'gradle/**'
       - 'settings.gradle'
       - 'build.gradle'

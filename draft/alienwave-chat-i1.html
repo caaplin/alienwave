@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave Chat — Iteration 1</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F4F4F4;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      min-height: 100vh;
+      padding: 24px 20px 64px;
+      line-height: 1.45;
+    }
+
+    .page-header {
+      max-width: 1100px;
+      margin: 0 auto 28px;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .page-header p {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      margin-top: 3px;
+    }
+
+    .jump-nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .jump-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 2px solid var(--fg);
+      padding: 6px 11px;
+    }
+
+    .jump-nav a:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .feed {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 38px;
+    }
+
+    .var-row {
+      display: grid;
+      grid-template-columns: 368px 1fr;
+      gap: 30px;
+      align-items: start;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 24px;
+    }
+
+    @media (max-width: 880px) {
+      .var-row { grid-template-columns: 1fr; }
+      .phone-wrap { display: flex; justify-content: center; position: static; }
+    }
+
+    /* DEVICE / TERMINAL SHELL (ZERO SHADOWS) */
+    .phone-wrap {
+      position: sticky;
+      top: 24px;
+    }
+
+    .phone-frame {
+      width: 356px;
+      max-width: 100%;
+      height: 650px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      flex: 1;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phone-screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .status-bar {
+      height: 26px;
+      padding: 0 10px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    /* IN-DEVICE NOTIFICATION BANNER */
+    .notif-toast {
+      position: absolute;
+      top: 30px;
+      left: 8px;
+      right: 8px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 3px solid var(--s-fg);
+      padding: 8px 10px;
+      z-index: 40;
+      display: none;
+    }
+
+    .notif-toast.show { display: block; }
+
+    .notif-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--s-fg);
+      padding-bottom: 3px;
+      margin-bottom: 4px;
+    }
+
+    .notif-ttl {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 900;
+    }
+
+    .notif-msg {
+      font-size: 0.76rem;
+      margin-top: 2px;
+    }
+
+    .app-bar {
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .app-title {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      line-height: 1.1;
+    }
+
+    .app-sub {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 700;
+      margin-top: 2px;
+      text-transform: uppercase;
+      overflow-wrap: anywhere;
+    }
+
+    .passive-tag {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      padding: 3px 6px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    /* NAV & ACTION BAR */
+    .nav-bar {
+      display: flex;
+      align-items: stretch;
+      border-bottom: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: none;
+      border-right: 2px solid var(--s-fg);
+      padding: 8px 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .nav-label {
+      flex: 1;
+      min-width: 0;
+      padding: 0 9px;
+      display: flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+    }
+
+    .nav-right-btn {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: none;
+      border-left: 2px solid var(--s-fg);
+      padding: 8px 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .nav-right-btn:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .search-row {
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      flex-shrink: 0;
+    }
+
+    .search-row input {
+      width: 100%;
+      border: none;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 8px 10px;
+      outline: none;
+    }
+
+    .search-row input::placeholder {
+      color: var(--s-fg);
+      opacity: 0.5;
+    }
+
+    /* SCROLL BODY */
+    .body-area {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .body-area.with-fab {
+      padding-bottom: 72px;
+    }
+
+    .section-head {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--s-fg);
+      padding-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .peer-row {
+      width: 100%;
+      border: 2px solid var(--s-fg);
+      padding: 9px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .peer-row:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .peer-badge {
+      width: 34px;
+      height: 34px;
+      border: 2px solid currentColor;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .peer-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .peer-info strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .peer-info small {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      opacity: 0.78;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .unread-pill {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 900;
+      border: 2px solid currentColor;
+      padding: 2px 6px;
+      flex-shrink: 0;
+    }
+
+    .req-card {
+      border: 2px solid var(--s-fg);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .req-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+    }
+
+    .req-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      padding: 5px 7px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      cursor: pointer;
+    }
+
+    .mini-btn.fill {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* THREAD VIEW */
+    .msg-card {
+      border: 2px solid var(--s-fg);
+      padding: 8px 9px;
+      max-width: 88%;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      line-height: 1.38;
+      overflow-wrap: anywhere;
+      flex-shrink: 0;
+    }
+
+    .msg-card.in {
+      align-self: flex-start;
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .msg-card.out {
+      align-self: flex-end;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .msg-meta {
+      font-size: 0.6rem;
+      font-weight: 900;
+      opacity: 0.78;
+      margin-bottom: 3px;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .compose-bar {
+      border-top: 2px solid var(--s-fg);
+      display: flex;
+      background: var(--s-bg);
+      flex-shrink: 0;
+    }
+
+    .compose-bar input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 10px 8px;
+      outline: none;
+    }
+
+    .compose-bar button {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: none;
+      border-left: 2px solid var(--s-fg);
+      padding: 0 10px;
+      cursor: pointer;
+    }
+
+    /* FLOATING $ BUTTON */
+    .fab-stack {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      z-index: 15;
+    }
+
+    .fab-stack.hidden {
+      display: none;
+    }
+
+    .fab-square {
+      width: 44px;
+      height: 44px;
+      border: 3px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fab-square:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* MODAL SHEET */
+    .modal-backdrop {
+      position: absolute;
+      inset: 26px 0 0 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      z-index: 30;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .cfg-sheet {
+      width: 100%;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-top: 3px solid var(--s-fg);
+      padding: 13px;
+      max-height: 88%;
+      overflow-y: auto;
+    }
+
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--s-fg);
+      padding-bottom: 7px;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    /* ZERO BOUNDARY LINES BETWEEN CONFIG ROWS */
+    .cfg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+    }
+
+    .cfg-btns {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .cfg-btn {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    .cfg-btn.active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .sheet-input {
+      width: 100%;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 7px 8px;
+      margin-top: 6px;
+      outline: none;
+    }
+
+    /* TERMINAL & BACKEND PORTAL SCREENS */
+    .term-tabs {
+      display: flex;
+      border-bottom: 2px solid var(--s-fg);
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .term-tab {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: none;
+      border-right: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 7px 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .term-tab.active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .term-log {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px;
+      background: #000000;
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .term-prompt {
+      border-top: 2px solid var(--s-fg);
+      display: flex;
+      background: var(--s-bg);
+      flex-shrink: 0;
+    }
+
+    .term-prompt span {
+      padding: 9px 0 9px 9px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+    }
+
+    .term-prompt input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      font-weight: 700;
+      padding: 9px 8px;
+      outline: none;
+    }
+
+    .term-prompt button {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: none;
+      border-left: 2px solid var(--s-fg);
+      padding: 0 10px;
+      cursor: pointer;
+    }
+
+    .web-card {
+      border: 2px solid var(--s-fg);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+    }
+
+    .key-box {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      overflow-wrap: anywhere;
+    }
+
+    /* RIGHT-SIDE NOTES */
+    .notes-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .var-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .head-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-preview {
+      width: 32px;
+      height: 32px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      border: 2px solid var(--fg);
+      background: #FFFFFF;
+    }
+
+    .var-tag {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 4px 10px;
+    }
+
+    .demo-toggle-btn {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--bg);
+      color: var(--fg);
+      border: 2px solid var(--fg);
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+
+    .demo-toggle-btn:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .var-title {
+      font-family: var(--font-mono);
+      font-size: 1.2rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .var-desc {
+      font-size: 0.9rem;
+    }
+
+    .note-box {
+      border: 2px solid var(--fg);
+      padding: 10px 13px;
+      font-size: 0.87rem;
+    }
+
+    .note-box h4 {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--fg);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    .note-box ul {
+      padding-left: 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      border: 1px solid var(--fg);
+      padding: 0 4px;
+      font-size: 0.85em;
+      overflow-wrap: anywhere;
+    }
+
+    pre.tree-code {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.45;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 10px 12px;
+      overflow-x: auto;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div>
+      <h1>Alienwave Chat · Iteration 1</h1>
+      <p>Brutalist B&amp;W · Java + Gradle App · POSIX C CLI · Rust Backend &amp; Web Portal</p>
+    </div>
+    <nav class="jump-nav" aria-label="Jump to section">
+      <a href="#frontend">Frontend</a>
+      <a href="#cli">CLI</a>
+      <a href="#backend">Backend</a>
+      <a href="#assumptions">Assumptions</a>
+      <a href="#deltas">Deltas</a>
+      <a href="#plan">Plan</a>
+      <a href="#convention">Convention</a>
+    </nav>
+  </header>
+
+  <main class="feed">
+    <!-- ==================== 1. FRONTEND (ANDROID APP + WEB UI) ==================== -->
+    <article class="var-row" id="frontend">
+      <div class="phone-wrap">
+        <div class="phone-frame">
+          <div class="phone-screen" id="phoneScreen">
+            <div class="status-bar">
+              <span>22:20</span>
+              <span id="statusWsText">WS LIVE · 84%</span>
+            </div>
+
+            <div class="notif-toast" id="notifToast" role="status">
+              <div class="notif-top">
+                <span>ALIENWAVE CHAT</span>
+                <span id="toastTag">EVENT</span>
+              </div>
+              <div class="notif-ttl" id="toastTitle"></div>
+              <div class="notif-msg" id="toastMsg"></div>
+            </div>
+
+            <header class="app-bar">
+              <div>
+                <div class="app-title">CHAT</div>
+                <div class="app-sub" id="appSub">@KAELEN · UID_01</div>
+              </div>
+              <span class="passive-tag" id="passiveTag">WS</span>
+            </header>
+
+            <div class="nav-bar">
+              <button type="button" class="nav-btn" id="navLeftBtn">PEERS</button>
+              <span class="nav-label" id="navLabel">DIRECT THREADS</span>
+              <button type="button" class="nav-right-btn" id="linkModalBtn">+ LINK</button>
+            </div>
+
+            <div class="search-row" id="searchRow">
+              <input type="text" id="peerSearch" placeholder="FILTER PEERS OR TARGET_ID..." />
+            </div>
+
+            <div class="body-area with-fab" id="phoneBody"></div>
+
+            <form class="compose-bar" id="composeBar" style="display:none;">
+              <input type="text" id="msgInput" placeholder="MESSAGE TEXT..." maxlength="500" />
+              <button type="submit">SEND</button>
+            </form>
+
+            <div class="fab-stack" id="fabStack">
+              <button class="fab-square" id="dollarBtn" type="button" aria-label="Open quick config">$</button>
+            </div>
+
+            <div class="modal-backdrop" id="modalBackdrop">
+              <div class="cfg-sheet" id="modalSheet"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="notes-col">
+        <div class="var-head-row">
+          <div class="head-left">
+            <img class="icon-preview" src="../icons/icon_chats.png" alt="Chats Icon" />
+            <span class="var-tag">Surface 1 · Frontend</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="demo-toggle-btn" id="simEdgeBtn">Sim Edge AI Msg</button>
+            <button type="button" class="demo-toggle-btn" id="invertPhoneBtn">Invert Screen</button>
+          </div>
+        </div>
+
+        <h2 class="var-title">Android Client &amp; Web Onboarding</h2>
+        <p class="var-desc">
+          Two frontend surfaces aligned to <code>whitepaper.md</code>: the dependency-less Android client (<code>alienwave_chat</code>) with phone-to-phone and phone-to-edge WebSocket chat, and the minimal web registration portal hosted directly inside <code>backend/</code> for minting <code>api_key</code> tokens.
+        </p>
+
+        <div class="note-box">
+          <h4>Android App (<code>alienwave_chat</code>)</h4>
+          <ul>
+            <li><strong>Peer List &amp; Thread View:</strong> Root view lists incoming pending link requests (<code>ACCEPT</code> / <code>DENY</code>) above active linked peers (human contacts or edge CLI nodes like <code>@laptop-ai</code>). Tapping a peer enters a reversed brutalist message stream with a full-width docked compose bar.</li>
+            <li><strong>Zero-Overlap <code>$</code> Placement &amp; Atomic State:</strong> On the root peer screen, <code>$</code> floats cleanly at bottom-right. Inside an active chat thread, the floating <code>$</code> FAB hides and <code>$</code> moves into the top nav-bar slot (replacing <code>+ LINK</code>) so <code>$</code> never covers the docked <code>SEND</code> button or soft keyboard. Opening any modal hides <code>$</code> atomically until dismissed.</li>
+            <li><strong>System App Notifications (API 26–34):</strong> Uses <code>NotificationChannel</code> (<code>chat_messages</code>, high priority) and <code>Notification.Builder</code> (no compat libs) to surface live incoming WebSocket messages and link requests with tap-to-open deep links (<code>EXTRA_PEER_ID</code>). Requests <code>POST_NOTIFICATIONS</code> on API 33+ inside Android's permission boundary; includes a <code>NOTIFS</code> mute toggle in <code>$ CONFIG</code>.</li>
+            <li><strong><code>+ LINK</code> Request Flow:</strong> Sends <code>link(api_key, username)</code> without typing numeric IDs; server resolves and delivers <code>target_id</code> once the peer accepts.</li>
+            <li><strong>Zero-Dep Network &amp; Local Cache:</strong> Uses <code>java.net.HttpURLConnection</code> for REST calls, a foreground/bound WebSocket listener over <code>java.net.Socket</code> / <code>SSLSocket</code> (RFC 6455) for real-time delivery + notifications, and built-in <code>SQLiteOpenHelper</code> for offline history.</li>
+          </ul>
+        </div>
+
+        <div class="note-box">
+          <h4>Web Frontend (Served by <code>backend/</code>)</h4>
+          <ul>
+            <li><strong>Single Static HTML Asset:</strong> Compiled into the Rust binary via <code>include_str!</code> at <code>GET /</code> with zero build pipeline or node modules.</li>
+            <li><strong>Unlimited Gated Registration &amp; 1-Click Copy:</strong> Accepts desired <code>username</code> + <code>master_password</code>, verifies against backend <code>.env</code>, and renders the generated <code>uid</code> and <code>api_key</code> with one-click copy buttons (<code>COPY API_KEY</code> &amp; <code>COPY CONFIG.YAML</code>, using <code>navigator.clipboard</code> with an <code>execCommand</code> fallback for plain HTTP LAN).</li>
+            <li><strong>Master Recovery / Inspection:</strong> Optional collapsible admin drawer unlocked strictly by <code>master_password</code> to list registered IDs or rotate a leaked CLI key.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== 2. CLI (POSIX C) ==================== -->
+    <article class="var-row" id="cli">
+      <div class="phone-wrap">
+        <div class="phone-frame">
+          <div class="phone-screen" id="cliScreen">
+            <div class="status-bar">
+              <span>POSIX.1-2008 · MUSL/GLIBC</span>
+              <span>EXIT 0</span>
+            </div>
+
+            <header class="app-bar">
+              <div>
+                <div class="app-title">ALIENWAVE CLI</div>
+                <div class="app-sub">./alienwave-chat · ZERO DEPS</div>
+              </div>
+              <span class="passive-tag">C99</span>
+            </header>
+
+            <div class="term-tabs" id="cliTabs">
+              <button type="button" class="term-tab active" data-cmd="config">config.yaml</button>
+              <button type="button" class="term-tab" data-cmd="recv">recv</button>
+              <button type="button" class="term-tab" data-cmd="send">send</button>
+              <button type="button" class="term-tab" data-cmd="peers">peers</button>
+              <button type="button" class="term-tab" data-cmd="watch">watch</button>
+              <button type="button" class="term-tab" data-cmd="link">link</button>
+            </div>
+
+            <div class="term-log" id="cliLog"></div>
+
+            <form class="term-prompt" id="cliForm">
+              <span>$</span>
+              <input type="text" id="cliInput" placeholder="send build passed (uses config.yaml)" />
+              <button type="submit">RUN</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="notes-col">
+        <div class="var-head-row">
+          <div class="head-left">
+            <span class="var-tag">Surface 2 · Edge CLI</span>
+          </div>
+          <button type="button" class="demo-toggle-btn" id="cliClearBtn">Clear Terminal</button>
+        </div>
+
+        <h2 class="var-title">POSIX C CLI (<code>alienwave_chat_cli</code>)</h2>
+        <p class="var-desc">
+          Tiny, dependency-less C99 / POSIX.1-2008 binary targeting both <code>musl</code> and <code>glibc</code>. Built so AI agents and local scripts can invoke the binary directly as a tool call—all configuration lives right beside the executable in <code>config.yaml</code> with zero flags or env setup required.
+        </p>
+
+        <div class="note-box">
+          <h4>AI Tool-Call Commands &amp; Colocated <code>config.yaml</code></h4>
+          <ul>
+            <li><strong>Colocated Config (<code>dirname(argv[0])/config.yaml</code>):</strong> Binary automatically reads <code>config.yaml</code> from its own directory (keys: <code>url</code>, <code>api_key</code>, optional <code>default_target</code>, <code>format</code>, <code>timeout_ms</code>; optional <code>--config &lt;path&gt;</code> override). AI callers never pass secrets on CLI args.</li>
+            <li><code>awchat auth --url &lt;host&gt; --key &lt;api_key&gt;</code> — Writes/updates adjacent <code>config.yaml</code> with mode <code>0600</code>.</li>
+            <li><code>awchat send [target_id|username] &lt;msg...&gt;</code> — One-shot send (falls back to <code>default_target</code> or reads <code>stdin</code> if message omitted). Ideal for direct AI tool execution.</li>
+            <li><code>awchat recv</code> — One-shot HTTP drain of unread/offline messages (JSONL/plain) and immediate exit—no background daemon required.</li>
+            <li><code>awchat wait [--timeout ms]</code> / <code>awchat watch</code> — Blocks on WebSocket until the next reply (for synchronous AI tool loops) or streams continuous lines (for pipe daemons).</li>
+            <li><code>awchat peers</code> / <code>awchat link &lt;username&gt;</code> / <code>awchat accept &lt;req_id&gt;</code> — Lists contacts or manages peer links; deterministic exit codes (<code>0</code> ok, <code>1</code> net, <code>2</code> config/auth, <code>3</code> http/api).</li>
+          </ul>
+        </div>
+
+        <div class="note-box">
+          <h4>POSIX Compatibility &amp; Zero-Dep Design</h4>
+          <ul>
+            <li><strong>Pure libc + POSIX Sockets:</strong> Uses <code>getaddrinfo()</code>, <code>socket()</code>, <code>poll()</code>, and <code>readlink("/proc/self/exe")</code> / <code>dirname(argv[0])</code>; zero <code>libcurl</code>, <code>libwebsockets</code>, <code>cJSON</code>, or <code>libyaml</code>.</li>
+            <li><strong>Minimal Flat YAML Parser (<code>config.c</code>):</strong> ~60-line C99 parser reading <code>key: value</code> pairs, quotes, and <code>#</code> comments strictly from <code>config.yaml</code> beside the binary.</li>
+            <li><strong>Built-in 120-Line RFC 6455 Framing:</strong> Minimal SHA-1 + Base64 for the WebSocket handshake and bounded ring buffers (max frame <code>64 KiB</code>) so AI agents and shell daemons get identical framing behavior.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== 3. BACKEND + ASSUMPTIONS + DELTAS ==================== -->
+    <article class="var-row" id="backend">
+      <div class="phone-wrap">
+        <div class="phone-frame">
+          <div class="phone-screen" id="backendScreen">
+            <div class="status-bar">
+              <span>RUST BACKEND · :8080</span>
+              <span>SQLITE + WS</span>
+            </div>
+
+            <header class="app-bar">
+              <div>
+                <div class="app-title">BACKEND PORTAL</div>
+                <div class="app-sub">HTTP + WS HUB + REGISTRATION</div>
+              </div>
+              <span class="passive-tag">.ENV</span>
+            </header>
+
+            <div class="term-tabs">
+              <button type="button" class="term-tab active" id="beTabPortal">WEB UI (/)</button>
+              <button type="button" class="term-tab" id="beTabWire">WIRE LOG</button>
+              <button type="button" class="term-tab" id="beTabContract">ROUTES</button>
+              <button type="button" class="term-tab" id="beTabDocker">DOCKER</button>
+            </div>
+
+            <div class="body-area" id="beBody"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="notes-col">
+        <div class="var-head-row">
+          <div class="head-left">
+            <span class="var-tag">Surface 3 · Rust Backend</span>
+          </div>
+          <button type="button" class="demo-toggle-btn" id="resetWireBtn">Reset Wire Log</button>
+        </div>
+
+        <h2 class="var-title">Rust Hub, Assumptions &amp; Spec Deltas</h2>
+        <p class="var-desc">
+          Single-binary Rust backend serving the WebSocket message router, HTTP JSON API, SQLite persistence, and embedded registration UI. All actions in the Android and CLI previews above emit live frames into the Wire Log on the left.
+        </p>
+
+        <div class="note-box">
+          <h4>Backend Architecture &amp; Containerization (<code>backend/</code>)</h4>
+          <ul>
+            <li><strong>Runtime &amp; Storage:</strong> Compact async Rust binary (<code>tokio</code> + <code>axum</code> / <code>hyper</code> + <code>tokio-tungstenite</code> + <code>rusqlite</code> WAL mode) or minimal-crate thread-pool HTTP/WS server + SQLite file (<code>/data/chat.db</code>).</li>
+            <li><strong>Docker Image Ready (Third-Party Deployment):</strong> Multi-stage <code>backend/Dockerfile</code> compiles a stripped static Rust release binary and copies it into minimal <code>alpine:3.20</code> (non-root user, <code>EXPOSE 8080</code>, persistent <code>VOLUME /data</code>, <code>HEALTHCHECK</code> probing <code>GET /healthz</code>). Configurable cleanly via runtime env vars (<code>MASTER_PASSWORD</code>, <code>BIND_ADDR=0.0.0.0:8080</code>, <code>DB_PATH=/data/chat.db</code>) so any third-party host, VPS, or Compose stack can deploy it directly.</li>
+            <li><strong>CI Image Verification (No Auto-Deploy):</strong> GitHub Actions builds the Docker image, boots a disposable container against a test <code>MASTER_PASSWORD</code>, and verifies <code>GET /healthz</code> + <code>POST /api/new_account</code> + WS handshake cleanly without pushing to a production environment.</li>
+            <li><strong>In-Memory WS Connection Hub &amp; Store-and-Forward:</strong> Tracks live connections keyed by <code>user_id</code> and writes every incoming message to SQLite with monotonic <code>seq</code> before fan-out so offline phones or sleeping edge nodes catch up via <code>recv</code>.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="assumptions">
+          <h4>Assumptions</h4>
+          <ul>
+            <li><strong>Auth &amp; Identity Boundary:</strong> <code>MASTER_PASSWORD</code> is injected at runtime via <code>.env</code> / container environment (constant-time compare) and never baked into images, repos, or APKs. Clients authenticate with random 256-bit <code>api_key</code> bearer tokens stored hashed (SHA-256) server-side.</li>
+            <li><strong>Account Scope &amp; Unlimited Creation:</strong> Any holder of <code>MASTER_PASSWORD</code> can mint unlimited accounts (humans, phones, or edge CLI daemons) via web UI or Android login screen; each receives immutable <code>user_id</code> + unique <code>username</code>.</li>
+            <li><strong>Third-Party Hosting &amp; Transport:</strong> Backend deploys externally via container runtime behind a third-party reverse proxy / tunnel (Caddy, Nginx, Cloudflare Tunnel, or Tailscale Serve) providing <code>https://</code> / <code>wss://</code> termination while keeping the container bound to <code>0.0.0.0:8080</code>.</li>
+            <li><strong>Android Permissions &amp; Zero Client Deps:</strong> Android <code>alienwave_chat</code> requests <code>INTERNET</code>, <code>FOREGROUND_SERVICE</code> / <code>FOREGROUND_SERVICE_DATA_SYNC</code> (API 34+ typed FGS for active WS + instant notifications, or toggleable poll fallback), and <code>POST_NOTIFICATIONS</code> (API 33+). CLI targets pure C99 + POSIX.1-2008 (<code>musl</code> &amp; <code>glibc</code>) and expects a flat <code>config.yaml</code> next to the binary so AI agents can call the executable directly without env/flag setup.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="deltas">
+          <h4>Deltas · <code>contract.yaml</code> + <code>whitepaper.md</code> vs Monorepo</h4>
+          <ul>
+            <li><strong>CI Trigger Naming Collision (<code>alienwave_chat_cli</code>):</strong> <code>settings.gradle</code> safely ignores folders lacking <code>build.gradle</code>, <strong>but</strong> <code>.github/workflows/release.yml</code> triggers full Android APK builds on <code>paths: ['alienwave_*/**']</code>. Fix: exclude <code>alienwave_chat_cli/**</code> in <code>release.yml</code> and add a dedicated <code>backend-cli.yml</code> workflow testing Rust, POSIX C (<code>musl</code>/<code>glibc</code>), and <code>docker build</code> + container smoke test.</li>
+            <li><strong>Container Probes &amp; Runtime Env Contract Missing:</strong> Neither <code>whitepaper.md</code> nor <code>contract.yaml</code> specifies container liveness/readiness or volume paths. Add <code>GET /healthz</code> (returns <code>200 {"ok":true,"sqlite":true}</code>), bind <code>0.0.0.0:8080</code> inside Docker, and externalize <code>DB_PATH=/data/chat.db</code> for third-party volume persistence.</li>
+            <li><strong>Async <code>link</code> Split Missing in <code>contract.yaml</code>:</strong> <code>link(api_key, user_name)</code> cannot synchronously return <code>target_id</code> while awaiting peer approval. Split into <code>POST /api/link/request</code>, <code>GET /api/link/pending</code>, <code>POST /api/link/respond</code> (<code>accept</code>/<code>deny</code>), and <code>GET /api/contacts</code>.</li>
+            <li><strong>Offline Replay, Ordering &amp; Typo in <code>recieve_message</code>:</strong> Add canonical <code>GET /api/messages/pending</code> / <code>GET /api/messages?peer_id=&amp;after_seq=</code> plus <code>POST /api/messages/ack</code> alongside a <code>/api/recieve_message</code> compatibility alias so reconnects never drop or duplicate messages.</li>
+            <li><strong><code>new_account</code> Duplicate Behavior &amp; Admin Split:</strong> Return <code>409 Conflict</code> when <code>username</code> exists, return <code>{ user_id, username, api_key }</code> on creation, and isolate <code>master_password</code> admin ops into <code>/api/admin/*</code>.</li>
+            <li><strong>Field &amp; WS Schema Normalization:</strong> Standardize JSON keys to snake_case (<code>username</code>, <code>master_password</code>, <code>target_id</code>, <code>message_content</code>) with <code>Authorization: Bearer &lt;api_key&gt;</code>, and define explicit WS JSON event frames + ping/pong keepalive.</li>
+            <li><strong>CLI Direct AI Calling &amp; Flat <code>config.yaml</code> Spec:</strong> Zero-dependency C avoids linking <code>libyaml</code>, so CLI <code>config.yaml</code> colocated next to the binary is constrained to flat <code>key: value</code> fields (<code>url</code>, <code>api_key</code>, <code>default_target</code>, <code>format</code>, <code>timeout_ms</code>). Add deterministic single-shot subcommands (<code>peers</code>, <code>recv</code>, <code>wait</code>) and documented exit codes for direct LLM tool execution.</li>
+            <li><strong>Thread UI vs Floating <code>$</code> Overlap:</strong> Keeping <code>$</code> pinned bottom-right in thread view collides with the docked <code>SEND</code> button; thread view hides floating <code>$</code> and puts <code>$</code> in the top nav-bar instead.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="plan">
+          <h4>Plan</h4>
+          <ul>
+            <li><strong>Phase 1 · Rust Backend, Web UI &amp; Dockerfile (<code>backend/</code>):</strong> Implement HTTP/WS contract, <code>GET /healthz</code>, <code>.env</code> <code>MASTER_PASSWORD</code> gate, SQLite WAL persistence, static Web UI, multi-stage <code>backend/Dockerfile</code>, and Cargo tests.</li>
+            <li><strong>Phase 2 · POSIX C CLI (<code>alienwave_chat_cli/</code>):</strong> Implement C99 colocated <code>config.yaml</code> parser (<code>config.c</code>), POSIX socket + RFC 6455 client, SHA-1/Base64 helpers, AI-callable subcommands (<code>auth</code>, <code>peers</code>, <code>link</code>, <code>accept</code>, <code>send</code>, <code>recv</code>, <code>wait</code>, <code>watch</code>), <code>glibc</code>/<code>musl</code> Makefile targets, and frame/config tests.</li>
+            <li><strong>Phase 3 · Android App (<code>alienwave_chat/</code>):</strong> Scaffold strict monorepo module (<code>app.properties</code>, <code>build.gradle</code>, <code>AndroidManifest.xml</code>, square <code>icons/icon_chats.png</code> mipmaps), implement <code>ChatStore</code>, <code>ChatClient</code> (HTTP+WS), <code>ChatService</code> + <code>NotificationHelper</code> (<code>NotificationChannel</code> + API 33+ <code>POST_NOTIFICATIONS</code>), and <code>MainActivity</code> (non-overlapping <code>$</code> in threads, atomic modals).</li>
+            <li><strong>Phase 4 · CI Verification (Docker + C + Rust + APK):</strong> Isolate <code>release.yml</code> paths, add <code>backend-cli.yml</code> running Cargo tests, POSIX C build/tests, and Docker build + live container health/API smoke test for third-party deployment readiness.</li>
+          </ul>
+        </div>
+
+        <div class="note-box" id="convention">
+          <h4>Convention</h4>
+          <pre class="tree-code">/alienwave
+├── .github/workflows/
+│   ├── release.yml            (Android APKs; excludes alienwave_chat_cli)
+│   └── backend-cli.yml        (Rust tests + POSIX C + Docker build/smoke test)
+├── backend/
+│   ├── Cargo.toml
+│   ├── Dockerfile             (multi-stage alpine/musl, VOLUME /data, /healthz)
+│   ├── .dockerignore
+│   ├── .env.example           (MASTER_PASSWORD, BIND_ADDR, DB_PATH)
+│   └── src/
+│       ├── main.rs            (HTTP + WS router, /healthz, web portal)
+│       ├── store.rs           (SQLite WAL users, links, seq queue)
+│       └── admin.rs           (master_password routes)
+├── alienwave_chat_cli/
+│   ├── Makefile               (cc / musl-gcc targets)
+│   ├── config.yaml.example    (url, api_key, default_target, format)
+│   └── src/
+│       ├── main.c             (AI-callable CLI dispatch &amp; pipe I/O)
+│       ├── config.c           (flat key:value YAML loader beside binary)
+│       ├── ws_posix.c         (RFC 6455 + SHA-1/Base64)
+│       └── http_posix.c       (minimal HTTP/1.1 client)
+├── alienwave_chat/
+│   ├── app.properties         (com.alienwave.chat)
+│   ├── build.gradle           (apply from ../gradle/alienwave-app.gradle)
+│   └── src/
+│       ├── main/java/com/alienwave/chat/
+│       │   ├── MainActivity.java
+│       │   ├── BrutalistUi.java
+│       │   ├── ChatClient.java
+│       │   ├── ChatService.java
+│       │   └── ChatStore.java
+│       └── test/java/com/alienwave/chat/
+└── draft/
+    └── alienwave-chat-i1.html</pre>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      const state = {
+        inverted: false,
+        notifsEnabled: true,
+        me: { id: "uid_01", name: "kaelen", key: "ak_9f21c8e40b1d" },
+        host: "ws://192.168.1.40:8080",
+        connMode: "WS",
+        activePeerId: null,
+        notifPeerId: null,
+        modalOpen: false,
+        search: "",
+        beTab: "PORTAL",
+        createdKeyInfo: { uid: "uid_05", name: "edge-mac", key: "ak_7c3a11e9420f" },
+        requests: [
+          { reqId: "req_81", fromId: "uid_04", fromName: "edge-pi", dir: "INCOMING" }
+        ],
+        peers: [
+          { id: "uid_02", name: "laptop-ai", tag: "AI", status: "WS ONLINE", unread: 1 },
+          { id: "uid_03", name: "mira", tag: "HU", status: "WS ONLINE", unread: 0 }
+        ],
+        messages: [
+          { seq: 1, peerId: "uid_02", dir: "out", text: "status on local llama3?", time: "22:14" },
+          { seq: 2, peerId: "uid_02", dir: "in", text: "[cli-pipe] llama3:8b warm (42 tok/s)", time: "22:14" },
+          { seq: 3, peerId: "uid_03", dir: "in", text: "did apk 0.1.2 ship?", time: "22:18" },
+          { seq: 4, peerId: "uid_03", dir: "out", text: "yes, pages manifest updated", time: "22:19" }
+        ],
+        cliLines: [
+          "$ ls -la ./alienwave_chat_cli/",
+          "awchat*  config.yaml",
+          "$ ./awchat config",
+          "url: http://127.0.0.1:8080",
+          "api_key: ak_44b092e7c11a",
+          "default_target: uid_01",
+          "format: jsonl",
+          "timeout_ms: 15000",
+          "$ ./awchat recv",
+          "{\"seq\":1,\"from\":\"uid_01\",\"user\":\"kaelen\",\"text\":\"status on local llama3?\"}"
+        ],
+        wireLines: [
+          "-> WS  GET /ws Authorization: Bearer ak_9f21... [101]",
+          "<- WS  {\"type\":\"hello\",\"uid\":\"uid_01\",\"pending_links\":1}",
+          "-> POST /api/message {\"target_id\":\"uid_02\",\"message_content\":\"status on local llama3?\"}",
+          "<- WS  {\"type\":\"message\",\"seq\":2,\"from_id\":\"uid_02\",\"text\":\"[cli-pipe] llama3:8b warm (42 tok/s)\"}"
+        ]
+      };
+
+      const phoneScreen = document.getElementById("phoneScreen");
+      const appSub = document.getElementById("appSub");
+      const passiveTag = document.getElementById("passiveTag");
+      const navLeftBtn = document.getElementById("navLeftBtn");
+      const navLabel = document.getElementById("navLabel");
+      const linkModalBtn = document.getElementById("linkModalBtn");
+      const searchRow = document.getElementById("searchRow");
+      const peerSearch = document.getElementById("peerSearch");
+      const phoneBody = document.getElementById("phoneBody");
+      const composeBar = document.getElementById("composeBar");
+      const msgInput = document.getElementById("msgInput");
+      const fabStack = document.getElementById("fabStack");
+      const dollarBtn = document.getElementById("dollarBtn");
+      const modalBackdrop = document.getElementById("modalBackdrop");
+      const modalSheet = document.getElementById("modalSheet");
+
+      const notifToast = document.getElementById("notifToast");
+      const toastTag = document.getElementById("toastTag");
+      const toastTitle = document.getElementById("toastTitle");
+      const toastMsg = document.getElementById("toastMsg");
+      let toastTimer = null;
+
+      const cliLog = document.getElementById("cliLog");
+      const cliInput = document.getElementById("cliInput");
+      const cliForm = document.getElementById("cliForm");
+      const cliTabs = document.getElementById("cliTabs");
+
+      const beBody = document.getElementById("beBody");
+      const beTabPortal = document.getElementById("beTabPortal");
+      const beTabWire = document.getElementById("beTabWire");
+      const beTabContract = document.getElementById("beTabContract");
+      const beTabDocker = document.getElementById("beTabDocker");
+
+      function ping(tag, title, msg, peerId) {
+        if (!state.notifsEnabled && tag !== "AUTH") return;
+        state.notifPeerId = peerId || null;
+        toastTag.textContent = tag;
+        toastTitle.textContent = title;
+        toastMsg.textContent = msg;
+        notifToast.style.cursor = peerId ? "pointer" : "default";
+        notifToast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => notifToast.classList.remove("show"), 3000);
+      }
+
+      notifToast.onclick = function () {
+        if (state.notifPeerId) {
+          const peer = state.peers.find(p => p.id === state.notifPeerId);
+          if (peer) peer.unread = 0;
+          state.activePeerId = state.notifPeerId;
+          notifToast.classList.remove("show");
+          renderPhone();
+        }
+      };
+
+      function syncFabVisibility() {
+        const hide = state.modalOpen || Boolean(state.activePeerId);
+        fabStack.classList.toggle("hidden", hide);
+      }
+
+      function addWire(line) {
+        state.wireLines.push(line);
+        if (state.wireLines.length > 40) state.wireLines.shift();
+        if (state.beTab === "WIRE") renderBackend();
+      }
+
+      function addCli(line) {
+        state.cliLines.push(line);
+        if (state.cliLines.length > 50) state.cliLines.shift();
+        renderCli();
+      }
+
+      function openModal() {
+        state.modalOpen = true;
+        modalBackdrop.classList.add("open");
+        syncFabVisibility();
+      }
+
+      function closeModal() {
+        state.modalOpen = false;
+        modalBackdrop.classList.remove("open");
+        syncFabVisibility();
+      }
+
+      function nowHm() {
+        const d = new Date();
+        return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      }
+
+      function sendMessageTo(peerId, dir, text) {
+        const seq = state.messages.length + 1;
+        state.messages.push({ seq: seq, peerId: peerId, dir: dir, text: text, time: nowHm() });
+        if (dir === "in" && state.activePeerId !== peerId) {
+          const p = state.peers.find(x => x.id === peerId);
+          if (p) {
+            p.unread += 1;
+            ping("NOTIFICATION", "@" + p.name + " (TAP TO OPEN)", text, peerId);
+          }
+        }
+        renderPhone();
+      }
+
+      function renderPhone() {
+        phoneScreen.classList.toggle("inverted", state.inverted);
+        appSub.textContent = "@" + state.me.name.toUpperCase() + " · " + state.me.id.toUpperCase();
+        passiveTag.textContent = state.inverted ? "B/W" : state.connMode;
+        phoneBody.innerHTML = "";
+        syncFabVisibility();
+
+        if (!state.activePeerId) {
+          navLeftBtn.textContent = "PEERS";
+          navLabel.textContent = "DIRECT THREADS (" + state.peers.length + ")";
+          linkModalBtn.textContent = "+ LINK";
+          linkModalBtn.onclick = openLinkModal;
+          phoneBody.classList.add("with-fab");
+          searchRow.style.display = "flex";
+          composeBar.style.display = "none";
+
+          if (state.requests.length > 0) {
+            const rh = document.createElement("div");
+            rh.className = "section-head";
+            rh.innerHTML = "<span>PENDING LINKS</span><span>" + state.requests.length + "</span>";
+            phoneBody.appendChild(rh);
+
+            state.requests.forEach(req => {
+              const card = document.createElement("div");
+              card.className = "req-card";
+              card.innerHTML =
+                '<div class="req-top"><span>@' + req.fromName + ' (' + req.fromId + ')</span><span>LINK REQ</span></div>' +
+                '<div class="req-actions">' +
+                  '<button type="button" class="mini-btn fill" data-act="accept">ACCEPT</button>' +
+                  '<button type="button" class="mini-btn" data-act="deny">DENY</button>' +
+                '</div>';
+              card.querySelector('[data-act="accept"]').onclick = function () {
+                state.requests = state.requests.filter(x => x.reqId !== req.reqId);
+                state.peers.unshift({ id: req.fromId, name: req.fromName, tag: "ED", status: "WS ONLINE", unread: 0 });
+                addWire("-> POST /api/link/respond {\"req_id\":\"" + req.reqId + "\",\"decision\":\"accept\"}");
+                addCli("[link] accepted @" + req.fromName + " -> target_id=" + req.fromId);
+                ping("LINKED", "@" + req.fromName, "Target ID: " + req.fromId);
+                renderPhone();
+              };
+              card.querySelector('[data-act="deny"]').onclick = function () {
+                state.requests = state.requests.filter(x => x.reqId !== req.reqId);
+                addWire("-> POST /api/link/respond {\"req_id\":\"" + req.reqId + "\",\"decision\":\"deny\"}");
+                ping("DENIED", "@" + req.fromName, "Link invitation dismissed");
+                renderPhone();
+              };
+              phoneBody.appendChild(card);
+            });
+          }
+
+          const q = state.search.trim().toLowerCase();
+          const list = state.peers.filter(p => !q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
+          const sh = document.createElement("div");
+          sh.className = "section-head";
+          sh.innerHTML = "<span>LINKED PEERS</span><span>" + list.length + "</span>";
+          phoneBody.appendChild(sh);
+
+          list.forEach(peer => {
+            const msgs = state.messages.filter(m => m.peerId === peer.id);
+            const last = msgs.length ? msgs[msgs.length - 1].text : peer.status;
+            const row = document.createElement("div");
+            row.className = "peer-row";
+            row.innerHTML =
+              '<div class="peer-badge">' + peer.tag + '</div>' +
+              '<div class="peer-info"><strong>@' + peer.name + ' · ' + peer.id + '</strong><small>' + last + '</small></div>' +
+              (peer.unread > 0 ? '<span class="unread-pill">' + peer.unread + ' NEW</span>' : '<span class="unread-pill">OPEN</span>');
+            row.onclick = function () {
+              peer.unread = 0;
+              state.activePeerId = peer.id;
+              renderPhone();
+            };
+            phoneBody.appendChild(row);
+          });
+        } else {
+          const peer = state.peers.find(p => p.id === state.activePeerId) || state.peers[0];
+          navLeftBtn.textContent = "BACK";
+          navLabel.textContent = "@" + peer.name + " · " + peer.id;
+          linkModalBtn.textContent = "$";
+          linkModalBtn.onclick = openConfigModal;
+          phoneBody.classList.remove("with-fab");
+          searchRow.style.display = "none";
+          composeBar.style.display = "flex";
+
+          const thread = state.messages.filter(m => m.peerId === peer.id);
+          thread.forEach(m => {
+            const card = document.createElement("div");
+            card.className = "msg-card " + m.dir;
+            card.innerHTML =
+              '<div class="msg-meta"><span>' + (m.dir === "out" ? "@" + state.me.name : "@" + peer.name) + '</span><span>#' + m.seq + ' · ' + m.time + '</span></div>' +
+              '<div>' + m.text + '</div>';
+            phoneBody.appendChild(card);
+          });
+          phoneBody.scrollTop = phoneBody.scrollHeight;
+        }
+      }
+
+      function openConfigModal() {
+        modalSheet.innerHTML =
+          '<div class="sheet-head"><span>$ CONFIG</span><button type="button" class="cfg-btn" id="closeCfg">X</button></div>' +
+          '<div class="cfg-row"><span>TRANSPORT</span><div class="cfg-btns">' +
+            '<button type="button" class="cfg-btn ' + (state.connMode === "WS" ? "active" : "") + '" data-conn="WS">WS</button>' +
+            '<button type="button" class="cfg-btn ' + (state.connMode === "POLL" ? "active" : "") + '" data-conn="POLL">POLL</button>' +
+          '</div></div>' +
+          '<div class="cfg-row"><span>NOTIFS</span><button type="button" class="cfg-btn ' + (state.notifsEnabled ? "active" : "") + '" id="sheetNotifBtn">' + (state.notifsEnabled ? "ON" : "MUTED") + '</button></div>' +
+          '<div class="cfg-row"><span>SERVER</span><span>192.168.1.40:8080</span></div>' +
+          '<div class="cfg-row"><span>INVERT</span><button type="button" class="cfg-btn ' + (state.inverted ? "active" : "") + '" id="sheetInvBtn">' + (state.inverted ? "B/W" : "W/B") + '</button></div>' +
+          '<div class="cfg-row"><span>REGISTER IN APP</span><button type="button" class="cfg-btn" id="openRegInApp">NEW ACCOUNT</button></div>';
+
+        document.getElementById("closeCfg").onclick = closeModal;
+        modalSheet.querySelectorAll("[data-conn]").forEach(btn => {
+          btn.onclick = function () {
+            state.connMode = btn.getAttribute("data-conn");
+            renderPhone();
+            openConfigModal();
+          };
+        });
+        document.getElementById("sheetNotifBtn").onclick = function () {
+          state.notifsEnabled = !state.notifsEnabled;
+          openConfigModal();
+        };
+        document.getElementById("sheetInvBtn").onclick = function () {
+          state.inverted = !state.inverted;
+          renderPhone();
+          openConfigModal();
+        };
+        document.getElementById("openRegInApp").onclick = openAppRegisterModal;
+        openModal();
+      }
+
+      function openAppRegisterModal() {
+        modalSheet.innerHTML =
+          '<div class="sheet-head"><span>NEW ACCOUNT</span><button type="button" class="cfg-btn" id="closeReg">X</button></div>' +
+          '<input class="sheet-input" id="regUser" placeholder="WANTED USERNAME (E.G. edge-node)" />' +
+          '<input class="sheet-input" id="regMaster" type="password" placeholder="MASTER PASSWORD (.ENV)" />' +
+          '<div style="display:flex;gap:6px;margin-top:8px;">' +
+            '<button type="button" class="mini-btn" style="flex:1;" id="backCfg">BACK</button>' +
+            '<button type="button" class="mini-btn fill" style="flex:1;" id="doReg">CREATE & ENTER</button>' +
+          '</div>';
+        document.getElementById("closeReg").onclick = closeModal;
+        document.getElementById("backCfg").onclick = openConfigModal;
+        document.getElementById("doReg").onclick = function () {
+          const u = (document.getElementById("regUser").value || "mobile-2").trim();
+          const m = document.getElementById("regMaster").value || "";
+          if (!m) {
+            ping("AUTH", "MASTER PASSWORD REQUIRED", "Matches .env gate on backend/");
+            return;
+          }
+          const uid = "uid_0" + (state.peers.length + 4);
+          state.me = { id: uid, name: u, key: "ak_" + Math.random().toString(16).slice(2, 12) };
+          addWire("-> POST /api/new_account {\"username\":\"" + u + "\",\"master_password\":\"***\"} -> 201 " + uid);
+          closeModal();
+          renderPhone();
+          ping("REGISTERED", "@" + u, "App session opened as " + uid);
+        };
+        openModal();
+      }
+
+      function openLinkModal() {
+        modalSheet.innerHTML =
+          '<div class="sheet-head"><span>LINK USER</span><button type="button" class="cfg-btn" id="closeLink">X</button></div>' +
+          '<input class="sheet-input" id="linkTargetInput" placeholder="TARGET USERNAME (E.G. edge-pi)" />' +
+          '<div style="display:flex;gap:6px;margin-top:8px;">' +
+            '<button type="button" class="mini-btn" style="flex:1;" id="cancelLink">CANCEL</button>' +
+            '<button type="button" class="mini-btn fill" style="flex:1;" id="sendLinkBtn">REQUEST LINK</button>' +
+          '</div>';
+        document.getElementById("closeLink").onclick = closeModal;
+        document.getElementById("cancelLink").onclick = closeModal;
+        document.getElementById("sendLinkBtn").onclick = function () {
+          const name = (document.getElementById("linkTargetInput").value || "edge-box").trim();
+          addWire("-> POST /api/link/request {\"username\":\"" + name + "\"} -> 202 pending");
+          addCli("[ws] incoming link_request from @" + state.me.name + " -> run: awchat accept req_99");
+          closeModal();
+          ping("LINK SENT", "@" + name, "Awaiting accept/deny from peer");
+        };
+        openModal();
+      }
+
+      function renderCli() {
+        cliLog.textContent = state.cliLines.join("\n");
+        cliLog.scrollTop = cliLog.scrollHeight;
+      }
+
+      function runCliCommand(raw) {
+        const cmd = raw.trim();
+        if (!cmd) return;
+        addCli("$ ./awchat " + cmd);
+        const parts = cmd.split(/\s+/);
+        const op = parts[0];
+        if (op === "config") {
+          addCli("# loaded from dirname(argv[0])/config.yaml");
+          addCli("url: http://127.0.0.1:8080");
+          addCli("api_key: " + state.me.key);
+          addCli("default_target: uid_01");
+          addCli("format: jsonl");
+          addCli("timeout_ms: 15000");
+        } else if (op === "peers") {
+          addCli(JSON.stringify(state.peers.map(p => ({ id: p.id, user: p.name, status: p.status }))));
+        } else if (op === "send" && parts.length >= 2) {
+          const hasExplicitTarget = parts.length >= 3 && (parts[1].startsWith("uid_") || parts[1].startsWith("@"));
+          const target = hasExplicitTarget ? parts[1].replace(/^@/, "") : "uid_01";
+          const text = (hasExplicitTarget ? parts.slice(2) : parts.slice(1)).join(" ");
+          addCli("{\"ok\":true,\"seq\":" + (state.messages.length + 1) + ",\"target\":\"" + target + "\"}");
+          addWire("-> POST /api/message {\"target_id\":\"" + target + "\",\"message_content\":\"" + text + "\"}");
+          if (target === state.me.id || target === state.me.name) {
+            sendMessageTo("uid_02", "in", "[ai-cli] " + text);
+          }
+        } else if (op === "link" && parts[1]) {
+          addCli("{\"ok\":true,\"status\":\"pending\",\"req_id\":\"req_85\",\"username\":\"" + parts[1] + "\"}");
+          addWire("-> POST /api/link/request {\"username\":\"" + parts[1] + "\"}");
+        } else if (op === "accept" && parts[1]) {
+          addCli("{\"ok\":true,\"req_id\":\"" + parts[1] + "\",\"target_id\":\"uid_01\"}");
+          addWire("-> POST /api/link/respond {\"req_id\":\"" + parts[1] + "\",\"decision\":\"accept\"}");
+        } else if (op === "recv") {
+          addCli("{\"seq\":4,\"from\":\"uid_01\",\"user\":\"kaelen\",\"text\":\"yes, pages manifest updated\"}");
+          addWire("-> GET /api/messages/pending (compat: /api/recieve_message)");
+        } else if (op === "wait") {
+          addCli("[ws] blocking until next frame (timeout=15000ms) -> {\"seq\":5,\"from\":\"uid_01\",\"text\":\"ping\"}");
+        } else if (op === "watch") {
+          addCli("[ws] connected via ./config.yaml · streaming JSONL...");
+        } else if (op === "clear") {
+          state.cliLines = [];
+          renderCli();
+        } else {
+          addCli("usage: config | peers | recv | send [target] <msg> | wait | watch | link <user> | accept <req> | clear");
+        }
+      }
+
+      function renderBackend() {
+        beTabPortal.classList.toggle("active", state.beTab === "PORTAL");
+        beTabWire.classList.toggle("active", state.beTab === "WIRE");
+        beTabContract.classList.toggle("active", state.beTab === "CONTRACT");
+        beTabDocker.classList.toggle("active", state.beTab === "DOCKER");
+        beBody.innerHTML = "";
+
+        if (state.beTab === "PORTAL") {
+          const card = document.createElement("div");
+          card.className = "web-card";
+          card.innerHTML =
+            '<div class="section-head"><span>GET / · NEW ACCOUNT</span><span>HTML</span></div>' +
+            '<div>Mint an account using .env MASTER_PASSWORD and copy the API key to CLI.</div>' +
+            '<input class="sheet-input" id="beUser" placeholder="Username (e.g. edge-mac)" />' +
+            '<input class="sheet-input" id="bePass" type="password" placeholder="Master Password" />' +
+            '<button type="button" class="mini-btn fill" id="beCreateBtn">CREATE USER</button>' +
+            '<div class="key-box" id="beKeyBox" title="Click to copy api_key" style="cursor:pointer;">' +
+              '<strong>API_KEY:</strong> ' + state.createdKeyInfo.key + '<br/>' +
+              '<strong>USER:</strong> ' + state.createdKeyInfo.name + ' (' + state.createdKeyInfo.uid + ')<br/>' +
+              '# config.yaml (colocated next to ./awchat)<br/>' +
+              'url: http://127.0.0.1:8080<br/>' +
+              'api_key: ' + state.createdKeyInfo.key +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+              '<button type="button" class="mini-btn fill" id="beCopyKeyBtn">COPY API_KEY</button>' +
+              '<button type="button" class="mini-btn" id="beCopyCfgBtn">COPY CONFIG.YAML</button>' +
+            '</div>';
+          beBody.appendChild(card);
+
+          function copyText(txt, btn, idleLabel) {
+            const done = function () {
+              const prev = btn.textContent;
+              btn.textContent = "COPIED";
+              setTimeout(function () { btn.textContent = idleLabel || prev; }, 1400);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).then(done, function () {
+                fallbackCopy(txt);
+                done();
+              });
+            } else {
+              fallbackCopy(txt);
+              done();
+            }
+          }
+
+          function fallbackCopy(txt) {
+            const ta = document.createElement("textarea");
+            ta.value = txt;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); } catch (e) {}
+            document.body.removeChild(ta);
+          }
+
+          const cfgText = "url: http://127.0.0.1:8080\napi_key: " + state.createdKeyInfo.key + "\nformat: jsonl\n";
+          const copyKeyBtn = document.getElementById("beCopyKeyBtn");
+          const copyCfgBtn = document.getElementById("beCopyCfgBtn");
+          copyKeyBtn.onclick = function () { copyText(state.createdKeyInfo.key, copyKeyBtn, "COPY API_KEY"); };
+          copyCfgBtn.onclick = function () { copyText(cfgText, copyCfgBtn, "COPY CONFIG.YAML"); };
+          document.getElementById("beKeyBox").onclick = function () { copyText(state.createdKeyInfo.key, copyKeyBtn, "COPY API_KEY"); };
+
+          document.getElementById("beCreateBtn").onclick = function () {
+            const u = (document.getElementById("beUser").value || "laptop-2").trim();
+            const k = "ak_" + Math.random().toString(16).slice(2, 14);
+            const uid = "uid_0" + Math.floor(Math.random() * 89 + 10);
+            state.createdKeyInfo = { uid: uid, name: u, key: k };
+            addWire("-> POST /api/new_account {\"username\":\"" + u + "\",\"master_password\":\"***\"} -> 201 " + uid);
+            addCli("# exported new CLI key for @" + u + " (" + uid + ")");
+            renderBackend();
+          };
+        } else if (state.beTab === "WIRE") {
+          const pre = document.createElement("div");
+          pre.className = "term-log";
+          pre.style.flex = "1";
+          pre.textContent = state.wireLines.join("\n");
+          beBody.appendChild(pre);
+        } else if (state.beTab === "DOCKER") {
+          const pre = document.createElement("div");
+          pre.className = "term-log";
+          pre.style.flex = "1";
+          pre.textContent =
+            "# backend/Dockerfile (multi-stage, third-party deploy ready)\n" +
+            "FROM rust:1.83-alpine AS build\n" +
+            "RUN apk add --no-cache musl-dev sqlite-dev\n" +
+            "WORKDIR /app\n" +
+            "COPY . .\n" +
+            "RUN cargo build --release && strip target/release/alienwave-chat-backend\n\n" +
+            "FROM alpine:3.20\n" +
+            "RUN adduser -D -H app && mkdir -p /data && chown app /data\n" +
+            "COPY --from=build /app/target/release/alienwave-chat-backend /usr/local/bin/\n" +
+            "USER app\n" +
+            "VOLUME /data\n" +
+            "ENV BIND_ADDR=0.0.0.0:8080 DB_PATH=/data/chat.db\n" +
+            "EXPOSE 8080\n" +
+            "HEALTHCHECK CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1\n" +
+            "ENTRYPOINT [\"alienwave-chat-backend\"]\n\n" +
+            "# CI checks: docker build + container boot + GET /healthz + POST /api/new_account";
+          beBody.appendChild(pre);
+        } else {
+          const card = document.createElement("div");
+          card.className = "web-card";
+          card.innerHTML =
+            '<div class="section-head"><span>HTTP + WS ROUTES</span><span>NORMALIZED</span></div>' +
+            '<div><strong>GET /healthz</strong> — container liveness + sqlite ready check</div>' +
+            '<div><strong>POST /api/new_account</strong> — master_password + username -> user_id + api_key (409 on dup)</div>' +
+            '<div><strong>POST /api/link/request</strong> — bearer api_key + username -> req_id</div>' +
+            '<div><strong>POST /api/link/respond</strong> — req_id + accept/deny -> peer target_id</div>' +
+            '<div><strong>GET /api/contacts</strong> — accepted peers &amp; online state</div>' +
+            '<div><strong>POST /api/message</strong> — target_id + message_content -> seq</div>' +
+            '<div><strong>GET /api/messages/pending</strong> — offline drain (+ /api/recieve_message alias)</div>' +
+            '<div><strong>GET /ws</strong> — WebSocket live frame stream</div>';
+          beBody.appendChild(card);
+        }
+      }
+
+      navLeftBtn.onclick = function () {
+        if (state.activePeerId) {
+          state.activePeerId = null;
+          renderPhone();
+        } else {
+          ping("PEERS", state.peers.length + " LINKED", state.requests.length + " pending request");
+        }
+      };
+
+      linkModalBtn.onclick = openLinkModal;
+      peerSearch.oninput = function () {
+        state.search = peerSearch.value;
+        renderPhone();
+      };
+
+      composeBar.onsubmit = function (e) {
+        e.preventDefault();
+        const text = msgInput.value.trim();
+        if (!text || !state.activePeerId) return;
+        const target = state.activePeerId;
+        msgInput.value = "";
+        sendMessageTo(target, "out", text);
+        addWire("-> WS  {\"type\":\"message\",\"target_id\":\"" + target + "\",\"text\":\"" + text + "\"}");
+        addCli("[ws] received from @" + state.me.name + " -> \"" + text + "\"");
+        if (target === "uid_02") {
+          setTimeout(function () {
+            const reply = "[ollama] ack: \"" + text.slice(0, 36) + "\"";
+            sendMessageTo("uid_02", "in", reply);
+            addWire("<- WS  {\"type\":\"message\",\"from_id\":\"uid_02\",\"text\":\"" + reply + "\"}");
+            addCli("[send] to=" + state.me.id + ": " + reply);
+          }, 350);
+        }
+      };
+
+      dollarBtn.onclick = openConfigModal;
+      modalBackdrop.onclick = function (e) {
+        if (e.target === modalBackdrop) closeModal();
+      };
+
+      document.getElementById("invertPhoneBtn").onclick = function () {
+        state.inverted = !state.inverted;
+        renderPhone();
+      };
+
+      document.getElementById("simEdgeBtn").onclick = function () {
+        const msg = "[edge-cron] temp=49C gpu=idle";
+        const fromId = state.activePeerId === "uid_02" ? "uid_03" : "uid_02";
+        const fromHandle = fromId === "uid_02" ? "@laptop-ai" : "@mira";
+        sendMessageTo(fromId, "in", msg);
+        addWire("<- WS  {\"type\":\"message\",\"from_id\":\"" + fromId + "\",\"text\":\"" + msg + "\"}");
+        addCli("[send] edge push -> uid_01 (" + fromHandle + "): " + msg);
+      };
+
+      cliTabs.querySelectorAll(".term-tab").forEach(tab => {
+        tab.onclick = function () {
+          cliTabs.querySelectorAll(".term-tab").forEach(t => t.classList.remove("active"));
+          tab.classList.add("active");
+          const c = tab.getAttribute("data-cmd");
+          if (c === "send") runCliCommand("send uid_01 ping from ai tool");
+          else if (c === "link") runCliCommand("link mira");
+          else runCliCommand(c);
+        };
+      });
+
+      cliForm.onsubmit = function (e) {
+        e.preventDefault();
+        runCliCommand(cliInput.value);
+        cliInput.value = "";
+      };
+
+      document.getElementById("cliClearBtn").onclick = function () {
+        state.cliLines = [];
+        renderCli();
+      };
+
+      beTabPortal.onclick = function () { state.beTab = "PORTAL"; renderBackend(); };
+      beTabWire.onclick = function () { state.beTab = "WIRE"; renderBackend(); };
+      beTabContract.onclick = function () { state.beTab = "CONTRACT"; renderBackend(); };
+      beTabDocker.onclick = function () { state.beTab = "DOCKER"; renderBackend(); };
+      document.getElementById("resetWireBtn").onclick = function () {
+        state.wireLines = ["[hub] wire log cleared"];
+        renderBackend();
+      };
+
+      renderPhone();
+      renderCli();
+      renderBackend();
+    })();
+  </script>
+</body>
+</html>

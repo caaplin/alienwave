@@ -9,3 +9,10 @@ build/
 local.properties
 .idea/
 *.iml
+backend/target/
+backend/data/
+backend/.env
+alienwave_chat_cli/awchat
+alienwave_chat_cli/config.yaml
+alienwave_chat_cli/**/*.o
+alienwave_chat_cli/tests/test_cli

@@ -1,0 +1,121 @@
+name: Backend & POSIX C CLI Verification
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'backend/**'
+      - 'alienwave_chat_cli/**'
+      - '.github/workflows/backend-cli.yml'
+  workflow_dispatch:
+
+jobs:
+  rust-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: Run backend tests
+        run: cargo test --manifest-path backend/Cargo.toml
+
+  c-cli:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install musl toolchain
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Build and test with glibc cc
+        run: make -C alienwave_chat_cli all test
+
+      - name: Clean and verify static musl build
+        run: |
+          make -C alienwave_chat_cli clean
+          make -C alienwave_chat_cli musl
+          file alienwave_chat_cli/awchat
+
+      - name: Upload static musl CLI binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: awchat-linux-musl
+          path: alienwave_chat_cli/awchat
+
+  docker-verify:
+    needs: [rust-backend, c-cli]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download compiled musl CLI binary
+        uses: actions/download-artifact@v4
+        with:
+          name: awchat-linux-musl
+          path: /tmp/awchat-bin
+
+      - name: Build backend Docker image
+        run: docker build -t alienwave-chat-backend:ci backend/
+
+      - name: Boot container and verify HTTP, WS, Docker health & POSIX CLI integration
+        run: |
+          set -euo pipefail
+          chmod +x /tmp/awchat-bin/awchat
+          TMP_DATA="$(mktemp -d)"
+          chmod 777 "$TMP_DATA"
+          docker run -d --name aw-ci \
+            -p 18080:8080 \
+            -v "$TMP_DATA:/data" \
+            -e MASTER_PASSWORD=ci-master-pass \
+            alienwave-chat-backend:ci
+          trap 'docker logs aw-ci || true; docker rm -f aw-ci || true' EXIT
+
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/healthz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:18080/healthz | grep -q '"sqlite":true'
+          curl -fsS http://127.0.0.1:18080/ | grep -q 'COPY API_KEY'
+
+          KEY_ALICE="$(curl -fsS -X POST http://127.0.0.1:18080/api/new_account \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"alice","master_password":"ci-master-pass"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["api_key"])')"
+          KEY_BOT="$(curl -fsS -X POST http://127.0.0.1:18080/api/new_account \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"edge-ai","master_password":"ci-master-pass"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["api_key"])')"
+
+          mkdir -p /tmp/alice /tmp/bot
+          cp /tmp/awchat-bin/awchat /tmp/alice/awchat
+          cp /tmp/awchat-bin/awchat /tmp/bot/awchat
+
+          /tmp/alice/awchat auth --url http://127.0.0.1:18080 --key "$KEY_ALICE" --target edge-ai
+          /tmp/bot/awchat auth --url http://127.0.0.1:18080 --key "$KEY_BOT" --target alice
+
+          REQ_ID="$(/tmp/alice/awchat link edge-ai | python3 -c 'import sys,json; print(json.load(sys.stdin)["req_id"])')"
+          /tmp/bot/awchat accept "$REQ_ID" | grep -q '"status":"accepted"'
+
+          /tmp/alice/awchat send "hello from docker ci" | grep -q '"seq":1'
+          /tmp/bot/awchat --plain recv | grep -q 'hello from docker ci'
+
+          # Verify WebSocket wait loop between Alice and Edge AI bot inside Docker
+          /tmp/bot/awchat --plain wait --timeout 5000 > /tmp/bot_wait.out &
+          WAIT_PID=$!
+          sleep 1
+          /tmp/alice/awchat send "ws frame through docker"
+          wait "$WAIT_PID"
+          grep -q 'ws frame through docker' /tmp/bot_wait.out
+
+          echo "Docker + Rust Backend + POSIX C CLI e2e verification PASSED."
