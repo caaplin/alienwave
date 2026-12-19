@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave Access — Draft i1</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F4F4F4;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      min-height: 100vh;
+      padding: 24px 20px 64px;
+      line-height: 1.48;
+    }
+
+    .page-header {
+      max-width: 1120px;
+      margin: 0 auto 24px;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .pixel-icon {
+      width: 44px;
+      height: 44px;
+      border: 3px solid var(--fg);
+      background: #FFFFFF;
+      flex-shrink: 0;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .page-header p {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      margin-top: 2px;
+    }
+
+    .jump-nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .jump-nav button {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--bg);
+      color: var(--fg);
+      border: 2px solid var(--fg);
+      padding: 6px 11px;
+      cursor: pointer;
+    }
+
+    .jump-nav button.active,
+    .jump-nav button:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .workspace {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 372px 1fr;
+      gap: 28px;
+      align-items: start;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; }
+      .phone-wrap { align-items: center; }
+    }
+
+    .phone-wrap {
+      position: sticky;
+      top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (max-width: 900px) {
+      .phone-wrap { position: static; }
+    }
+
+    .phone-frame {
+      width: 356px;
+      max-width: 100%;
+      height: 650px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-family: var(--font-mono);
+      user-select: none;
+    }
+
+    .phone-screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .brightness-veil {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    .flash-veil {
+      position: absolute;
+      inset: 0;
+      background: #FFFFFF;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 70;
+      transition: opacity 0.14s ease-out;
+    }
+
+    .flash-veil.on {
+      opacity: 0.92;
+    }
+
+    .p-status {
+      height: 24px;
+      padding: 0 10px;
+      background: #000000;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 900;
+      flex-shrink: 0;
+      z-index: 5;
+    }
+
+    .p-toast {
+      position: absolute;
+      top: 32px;
+      left: 10px;
+      right: 10px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: 2px solid var(--s-fg);
+      padding: 7px 10px;
+      font-size: 10.5px;
+      font-weight: 900;
+      z-index: 65;
+      display: none;
+      text-transform: uppercase;
+    }
+
+    .p-toast.show { display: block; }
+
+    /* HOST APP MOCK UNDERNEATH OVERLAY */
+    .host-view {
+      flex: 1;
+      min-height: 0;
+      background: #EAEAEA;
+      color: #000000;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .host-label {
+      font-size: 10px;
+      font-weight: 900;
+      border: 2px solid #000000;
+      background: #FFFFFF;
+      padding: 5px 8px;
+      display: inline-block;
+      align-self: flex-start;
+    }
+
+    .host-block {
+      border: 2px solid #000000;
+      background: #FFFFFF;
+      padding: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    .host-hint {
+      margin-top: auto;
+      margin-bottom: 12px;
+      border: 2px dashed #000000;
+      padding: 10px;
+      font-size: 10.5px;
+      font-weight: 900;
+      max-width: 240px;
+      background: #FFFFFF;
+    }
+
+    /* SETUP ACTIVITY VIEW */
+    .setup-view {
+      flex: 1;
+      min-height: 0;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .setup-view.open { display: flex; }
+
+    .setup-head {
+      border: 3px solid var(--s-fg);
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .setup-head h2 {
+      font-size: 15px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .status-pill {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 4px 8px;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      white-space: nowrap;
+    }
+
+    .status-pill.on {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .setup-card {
+      border: 2px solid var(--s-fg);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 11px;
+    }
+
+    .setup-step-title {
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .setup-btn {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      padding: 10px 8px;
+      border: 2px solid var(--s-fg);
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      cursor: pointer;
+    }
+
+    .setup-btn.outline {
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .setup-note {
+      font-size: 10px;
+      line-height: 1.45;
+    }
+
+    /* SYSTEM NAV BAR WITH OVERLOADED ACCESSIBILITY TRIGGER */
+    .sys-navbar {
+      height: 44px;
+      background: #000000;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      flex-shrink: 0;
+      z-index: 40;
+      position: relative;
+    }
+
+    .nav-glyph {
+      width: 44px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 900;
+      color: #FFFFFF;
+      background: transparent;
+      border: none;
+      cursor: default;
+    }
+
+    .nav-a11y-btn {
+      position: absolute;
+      right: 8px;
+      top: 4px;
+      width: 36px;
+      height: 36px;
+      border: 2px solid #FFFFFF;
+      background: #000000;
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .nav-a11y-btn.open {
+      background: #FFFFFF;
+      color: #000000;
+    }
+
+    /* ACCESSIBILITY OVERLAY SCRIM + BOTTOM-RIGHT MENU */
+    .overlay-scrim {
+      position: absolute;
+      inset: 24px 0 44px 0;
+      background: rgba(0, 0, 0, 0.25);
+      display: none;
+      z-index: 30;
+    }
+
+    .overlay-scrim.open { display: block; }
+
+    .a11y-menu {
+      position: absolute;
+      right: 10px;
+      bottom: 54px;
+      width: 224px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 3px solid var(--s-fg);
+      padding: 8px;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 35;
+    }
+
+    .a11y-menu.open { display: flex; }
+
+    .a11y-row-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .m-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 10px 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .m-btn:hover,
+    .m-btn:active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .m-btn.fill {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .m-slider-box {
+      border: 2px solid var(--s-fg);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .m-slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 900;
+      gap: 4px;
+    }
+
+    .m-slider-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .step-btn {
+      width: 26px;
+      height: 24px;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .step-btn:active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .m-range {
+      flex: 1;
+      min-width: 0;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      background: var(--s-bg);
+      border: 2px solid var(--s-fg);
+      cursor: pointer;
+    }
+
+    .m-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 18px;
+      background: var(--s-fg);
+      border: 1px solid var(--s-bg);
+      cursor: pointer;
+    }
+
+    .m-range::-moz-range-thumb {
+      width: 12px;
+      height: 18px;
+      background: var(--s-fg);
+      border: 1px solid var(--s-bg);
+      border-radius: 0;
+      cursor: pointer;
+    }
+
+    .a11y-bottom-row {
+      display: grid;
+      grid-template-columns: 1fr 44px;
+      gap: 6px;
+    }
+
+    /* $ CONFIG POPUP (NO LINES BETWEEN ROWS) */
+    .cfg-modal {
+      position: absolute;
+      inset: 24px 0 44px 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      z-index: 45;
+    }
+
+    .cfg-modal.open { display: flex; }
+
+    .cfg-sheet {
+      width: 100%;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-top: 3px solid var(--s-fg);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cfg-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--s-fg);
+      padding-bottom: 7px;
+      margin-bottom: 4px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .cfg-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 0;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .cfg-btns {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .cfg-btn {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 5px 8px;
+      cursor: pointer;
+    }
+
+    .cfg-btn.fill {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* MOCK SYSTEM SCREENS (POWER DIALOG / LOCK) */
+    .sys-dialog {
+      position: absolute;
+      inset: 24px 0 44px 0;
+      background: rgba(0, 0, 0, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .sys-dialog.open { display: flex; }
+
+    .sys-box {
+      width: 100%;
+      background: #FFFFFF;
+      color: #000000;
+      border: 3px solid #000000;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sys-lock {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      color: #FFFFFF;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 80;
+      cursor: pointer;
+    }
+
+    .sys-lock.open { display: flex; }
+
+    .helper-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: 356px;
+      max-width: 100%;
+    }
+
+    .helper-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--fg);
+      background: var(--bg);
+      color: var(--fg);
+      padding: 5px 9px;
+      cursor: pointer;
+    }
+
+    .helper-btn:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    /* RIGHT COLUMN: ASSUMPTIONS, STACK, PLAN */
+    .spec-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .spec-box {
+      border: 3px solid var(--fg);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .spec-box h3 {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 3px solid var(--fg);
+      padding-bottom: 5px;
+    }
+
+    .spec-box ul,
+    .spec-box ol {
+      padding-left: 20px;
+      font-size: 0.88rem;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 6px 12px;
+      font-size: 0.84rem;
+    }
+
+    .kv-k {
+      font-family: var(--font-mono);
+      font-weight: 900;
+      text-transform: uppercase;
+      font-size: 0.76rem;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.84em;
+      font-weight: 700;
+      border: 2px solid var(--fg);
+      padding: 0 4px;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div class="header-left">
+      <svg class="pixel-icon" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-label="Access Icon Placeholder">
+        <rect width="24" height="24" fill="#FFFFFF"/>
+        <rect x="2" y="2" width="20" height="20" fill="none" stroke="#000000" stroke-width="2"/>
+        <rect x="10" y="5" width="4" height="4" fill="#000000"/>
+        <rect x="6" y="10" width="12" height="2" fill="#000000"/>
+        <rect x="10" y="12" width="4" height="3" fill="#000000"/>
+        <rect x="8" y="15" width="3" height="4" fill="#000000"/>
+        <rect x="13" y="15" width="3" height="4" fill="#000000"/>
+      </svg>
+      <div>
+        <h1>Alienwave Access · i1</h1>
+        <p>Ultra-light bottom-right accessibility menu · ONLY power, volume, brightness, lock, screenshot, and $</p>
+      </div>
+    </div>
+    <nav class="jump-nav">
+      <button type="button" id="tabOverlay" class="active">Overlay Menu</button>
+      <button type="button" id="tabSetup">Easy Setup</button>
+    </nav>
+  </header>
+
+  <main class="workspace">
+
+    <div class="phone-wrap">
+      <div class="phone-frame">
+        <div class="phone-screen" id="screen">
+          <div class="p-status">
+            <span>17:19</span>
+            <span id="statusRight">VOL 60% · BRT 85%</span>
+          </div>
+
+          <div class="p-toast" id="toast"></div>
+
+          <div class="host-view" id="hostView">
+            <span class="host-label">ANY APP RUNNING</span>
+            <div class="host-block">
+              This represents any Android app underneath. The menu runs as an instant <code>TYPE_ACCESSIBILITY_OVERLAY</code> window with zero activity switch.
+            </div>
+            <div class="host-block" id="liveLog">
+              READY · Tap the bottom-right [A] button to open the menu.
+            </div>
+            <div class="host-hint">
+              System accessibility button sits bottom-right in the navigation bar →
+            </div>
+          </div>
+
+          <div class="setup-view" id="setupView">
+            <div class="setup-head">
+              <h2>ACCESS</h2>
+              <span class="status-pill on" id="svcBadge">SERVICE: ON</span>
+            </div>
+
+            <div class="setup-card">
+              <div class="setup-step-title">1 · Enable Accessibility Service</div>
+              <div class="setup-note">Opens Android Accessibility Settings. Turn ON <code>Alienwave Access</code> and enable its shortcut button.</div>
+              <button type="button" class="setup-btn" id="btnOpenA11y">Open Accessibility Settings</button>
+            </div>
+
+            <div class="setup-card">
+              <div class="setup-step-title">2 · Android 13+ Sideloaded APK</div>
+              <div class="setup-note">If Android dims the toggle, open App Info, tap the 3-dot menu, and tap <code>Allow restricted settings</code>.</div>
+              <button type="button" class="setup-btn outline" id="btnAppInfo">Open App Info</button>
+            </div>
+
+            <div class="setup-card">
+              <div class="setup-step-title">3 · Brightness Control (Optional)</div>
+              <div class="setup-note">Grant <code>Modify system settings</code> once so the brightness slider writes live.</div>
+              <button type="button" class="setup-btn outline" id="btnWritePerm">Brightness Access: Granted</button>
+            </div>
+
+            <button type="button" class="setup-btn" id="btnTestOverlay">Test Bottom-Right Menu</button>
+          </div>
+
+          <div class="overlay-scrim" id="scrim"></div>
+
+          <div class="a11y-menu" id="menu">
+            <div class="a11y-row-grid">
+              <button type="button" class="m-btn" id="actPower">POWER</button>
+              <button type="button" class="m-btn" id="actLock">LOCK</button>
+            </div>
+
+            <div class="m-slider-box">
+              <div class="m-slider-top">
+                <span id="volLabel">VOL · MEDIA</span>
+                <span id="volVal">60%</span>
+              </div>
+              <div class="m-slider-ctrl">
+                <button type="button" class="step-btn" id="volDown">-</button>
+                <input type="range" class="m-range" id="volRange" min="0" max="100" value="60" />
+                <button type="button" class="step-btn" id="volUp">+</button>
+              </div>
+            </div>
+
+            <div class="m-slider-box">
+              <div class="m-slider-top">
+                <span>BRIGHT</span>
+                <span id="brtVal">85%</span>
+              </div>
+              <div class="m-slider-ctrl">
+                <button type="button" class="step-btn" id="brtDown">-</button>
+                <input type="range" class="m-range" id="brtRange" min="10" max="100" value="85" />
+                <button type="button" class="step-btn" id="brtUp">+</button>
+              </div>
+            </div>
+
+            <div class="a11y-bottom-row">
+              <button type="button" class="m-btn fill" id="actShot">SCREENSHOT</button>
+              <button type="button" class="m-btn" id="actDollar">$</button>
+            </div>
+          </div>
+
+          <div class="cfg-modal" id="cfgModal">
+            <div class="cfg-sheet">
+              <div class="cfg-head">
+                <span>$ CONFIG</span>
+                <button type="button" class="cfg-btn" id="cfgClose">X</button>
+              </div>
+              <div class="cfg-row">
+                <span>INVERT</span>
+                <div class="cfg-btns">
+                  <button type="button" class="cfg-btn" id="cfgInvert">W/B</button>
+                </div>
+              </div>
+              <div class="cfg-row">
+                <span>VOL STREAM</span>
+                <div class="cfg-btns" id="cfgStreams">
+                  <button type="button" class="cfg-btn fill" data-stream="MEDIA">MEDIA</button>
+                  <button type="button" class="cfg-btn" data-stream="RING">RING</button>
+                  <button type="button" class="cfg-btn" data-stream="ALARM">ALARM</button>
+                </div>
+              </div>
+              <div class="cfg-row">
+                <span>SYS VOL UI</span>
+                <div class="cfg-btns">
+                  <button type="button" class="cfg-btn" id="cfgSysVol">OFF</button>
+                </div>
+              </div>
+              <div class="cfg-row">
+                <span>AUTO HIDE</span>
+                <div class="cfg-btns">
+                  <button type="button" class="cfg-btn fill" id="cfgAutoHide">ON</button>
+                </div>
+              </div>
+              <div class="cfg-row">
+                <span>SETUP</span>
+                <div class="cfg-btns">
+                  <button type="button" class="cfg-btn" id="cfgOpenSetup">OPEN</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sys-dialog" id="powerDialog">
+            <div class="sys-box">
+              <div style="font-size:12px;font-weight:900;border-bottom:3px solid #000;padding-bottom:6px;">SYSTEM POWER MENU</div>
+              <button type="button" class="m-btn" id="pwrClose1">RESTART (MOCK)</button>
+              <button type="button" class="m-btn" id="pwrClose2">POWER OFF (MOCK)</button>
+              <button type="button" class="m-btn fill" id="pwrCancel">CANCEL</button>
+            </div>
+          </div>
+
+          <div class="sys-lock" id="lockScreen">
+            <div style="font-size:28px;font-weight:900;">17:19</div>
+            <div style="font-size:11px;font-weight:900;border:2px solid #FFF;padding:6px 12px;">SCREEN LOCKED · TAP TO WAKE</div>
+          </div>
+
+          <div class="brightness-veil" id="brtVeil"></div>
+          <div class="flash-veil" id="flashVeil"></div>
+
+          <div class="sys-navbar">
+            <span class="nav-glyph">◁</span>
+            <span class="nav-glyph">○</span>
+            <span class="nav-glyph">□</span>
+            <button type="button" class="nav-a11y-btn" id="a11yTrigger" title="Overloaded System Accessibility Button">A</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="helper-bar">
+        <button type="button" class="helper-btn" id="hToggleMenu">Toggle Menu</button>
+        <button type="button" class="helper-btn" id="hToggleInvert">Invert</button>
+        <button type="button" class="helper-btn" id="hToggleBrtPerm">Revoke Brt Perm</button>
+        <button type="button" class="helper-btn" id="hReset">Reset</button>
+      </div>
+    </div>
+
+    <div class="spec-col">
+      <div class="spec-box">
+        <h3>Controls In Menu (Exact 6)</h3>
+        <ul>
+          <li><code>POWER</code> — calls <code>GLOBAL_ACTION_POWER_DIALOG</code> to open Android's native power menu.</li>
+          <li><code>LOCK</code> — calls <code>GLOBAL_ACTION_LOCK_SCREEN</code> (API 28+).</li>
+          <li><code>VOL</code> — live horizontal slider plus <code>-</code> and <code>+</code> step buttons for instant volume control.</li>
+          <li><code>BRIGHT</code> — live horizontal slider plus <code>-</code> and <code>+</code> step buttons for screen brightness.</li>
+          <li><code>SCREENSHOT</code> — hides the overlay menu for ~120ms, then calls <code>GLOBAL_ACTION_TAKE_SCREENSHOT</code> (API 28+) so the menu never appears in the shot.</li>
+          <li><code>$</code> — opens the minimal config popup (zero dividing lines between rows) for <code>INVERT</code>, <code>VOL STREAM</code>, <code>SYS VOL UI</code>, <code>AUTO HIDE</code>, and <code>SETUP</code>.</li>
+        </ul>
+      </div>
+
+      <div class="spec-box">
+        <h3>Assumptions & Android Boundaries</h3>
+        <ul>
+          <li><strong>Overloading Accessibility Button:</strong> Uses <code>flagRequestAccessibilityButton</code> + <code>AccessibilityButtonController</code> (API 26+). Tapping Android's native bottom-right accessibility button opens our menu instead of the default system sheet.</li>
+          <li><strong>Zero Display-Over-Apps Permission:</strong> Uses <code>TYPE_ACCESSIBILITY_OVERLAY</code> from the running <code>AccessibilityService</code>. No <code>SYSTEM_ALERT_WINDOW</code> permission is requested.</li>
+          <li><strong>Really Easy To Install:</strong> Launcher <code>MainActivity</code> is a single flat screen with 1-tap links to Accessibility Settings, App Info (for Android 13+ <code>Allow restricted settings</code>), and optional Brightness Write permission.</li>
+          <li><strong>Brightness Permission:</strong> Reading and writing <code>Settings.System.SCREEN_BRIGHTNESS</code> requires <code>WRITE_SETTINGS</code>. If denied, moving the slider prompts 1-tap access to <code>ACTION_MANAGE_WRITE_SETTINGS</code>.</li>
+          <li><strong>API 26–27 Fallback:</strong> <code>GLOBAL_ACTION_LOCK_SCREEN</code> and <code>GLOBAL_ACTION_TAKE_SCREENSHOT</code> require Android 9 (API 28). On API 26–27, those triggers show a clear toast instead of crashing.</li>
+          <li><strong>Monorepo Package & Name:</strong> Folder <code>alienwave_access</code>, package <code>com.alienwave.access</code>, app name <code>Access</code>. Placeholder pixel icon in this draft until a 24x24 PNG is added to <code>icons/</code>.</li>
+        </ul>
+      </div>
+
+      <div class="spec-box">
+        <h3>Stack</h3>
+        <div class="kv-grid">
+          <div class="kv-k">Build</div>
+          <div>Java + Gradle, zero external runtime dependencies, <code>minSdk 26</code>, <code>targetSdk 34</code></div>
+          <div class="kv-k">Service</div>
+          <div><code>AccessMenuService extends AccessibilityService</code> with <code>accessibility_service_config.xml</code></div>
+          <div class="kv-k">Overlay</div>
+          <div><code>WindowManager</code> + <code>TYPE_ACCESSIBILITY_OVERLAY</code>, anchored <code>Gravity.BOTTOM | Gravity.END</code></div>
+          <div class="kv-k">System APIs</div>
+          <div><code>AudioManager</code>, <code>Settings.System</code>, <code>performGlobalAction</code></div>
+          <div class="kv-k">Persistence</div>
+          <div><code>SharedPreferences</code> (inverted theme, volume stream, system UI flag, auto-hide)</div>
+          <div class="kv-k">Testing</div>
+          <div>Unit tests + lint + signed release APK built in GitHub Actions</div>
+        </div>
+      </div>
+
+      <div class="spec-box">
+        <h3>Implementation Plan</h3>
+        <ol>
+          <li>Create <code>alienwave_access/</code> following the exact monorepo convention (<code>app.properties</code>, <code>build.gradle</code>, <code>AndroidManifest.xml</code>, <code>res/xml/access_service_config.xml</code>).</li>
+          <li>Write <code>AccessMenuService.java</code>: register <code>AccessibilityButtonCallback</code>, inflate flat brutalist B&W menu overlay directly in code, handle all 6 controls and clean dismissal on outside tap or screen-off.</li>
+          <li>Write <code>MainActivity.java</code>: minimal 1-screen setup launcher with live status badges (<code>SERVICE</code>, <code>BRIGHTNESS</code>) and 1-tap system intent buttons.</li>
+          <li>Write <code>AccessPrefsHelper.java</code> + JVM unit tests for brightness clamping (10–255), volume percent mapping, and stream selection.</li>
+          <li>Push to GitHub Actions to verify unit tests, lint, signed APK release, and GitHub Pages listing.</li>
+        </ol>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    (function () {
+      const state = {
+        tab: "overlay",
+        menuOpen: true,
+        cfgOpen: false,
+        inverted: false,
+        vol: 60,
+        volStream: "MEDIA",
+        sysVolUi: false,
+        brt: 85,
+        brtPerm: true,
+        autoHide: true
+      };
+
+      const screen = document.getElementById("screen");
+      const hostView = document.getElementById("hostView");
+      const setupView = document.getElementById("setupView");
+      const tabOverlay = document.getElementById("tabOverlay");
+      const tabSetup = document.getElementById("tabSetup");
+      const scrim = document.getElementById("scrim");
+      const menu = document.getElementById("menu");
+      const cfgModal = document.getElementById("cfgModal");
+      const a11yTrigger = document.getElementById("a11yTrigger");
+      const statusRight = document.getElementById("statusRight");
+      const liveLog = document.getElementById("liveLog");
+      const toast = document.getElementById("toast");
+      const brtVeil = document.getElementById("brtVeil");
+      const flashVeil = document.getElementById("flashVeil");
+      const powerDialog = document.getElementById("powerDialog");
+      const lockScreen = document.getElementById("lockScreen");
+      const volLabel = document.getElementById("volLabel");
+      const volVal = document.getElementById("volVal");
+      const volRange = document.getElementById("volRange");
+      const brtVal = document.getElementById("brtVal");
+      const brtRange = document.getElementById("brtRange");
+      const cfgInvert = document.getElementById("cfgInvert");
+      const cfgSysVol = document.getElementById("cfgSysVol");
+      const cfgAutoHide = document.getElementById("cfgAutoHide");
+      const btnWritePerm = document.getElementById("btnWritePerm");
+      const hToggleBrtPerm = document.getElementById("hToggleBrtPerm");
+      let toastTimer = null;
+
+      function logMsg(msg) {
+        liveLog.textContent = msg;
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 1800);
+      }
+
+      function render() {
+        screen.classList.toggle("inverted", state.inverted);
+        tabOverlay.classList.toggle("active", state.tab === "overlay");
+        tabSetup.classList.toggle("active", state.tab === "setup");
+        hostView.style.display = state.tab === "overlay" ? "flex" : "none";
+        setupView.classList.toggle("open", state.tab === "setup");
+
+        const showOverlay = state.menuOpen && !state.cfgOpen;
+        scrim.classList.toggle("open", showOverlay);
+        menu.classList.toggle("open", showOverlay);
+        cfgModal.classList.toggle("open", state.cfgOpen);
+        a11yTrigger.classList.toggle("open", state.menuOpen || state.cfgOpen);
+
+        statusRight.textContent = "VOL " + state.vol + "% · BRT " + state.brt + "%";
+        volLabel.textContent = "VOL · " + state.volStream;
+        volVal.textContent = state.vol + "%";
+        volRange.value = String(state.vol);
+        brtVal.textContent = state.brt + "%";
+        brtRange.value = String(state.brt);
+        brtVeil.style.opacity = String(((100 - state.brt) / 100) * 0.62);
+
+        cfgInvert.textContent = state.inverted ? "B/W" : "W/B";
+        cfgInvert.classList.toggle("fill", state.inverted);
+        cfgSysVol.textContent = state.sysVolUi ? "ON" : "OFF";
+        cfgSysVol.classList.toggle("fill", state.sysVolUi);
+        cfgAutoHide.textContent = state.autoHide ? "ON" : "OFF";
+        cfgAutoHide.classList.toggle("fill", state.autoHide);
+
+        document.querySelectorAll("#cfgStreams button").forEach(function (b) {
+          b.classList.toggle("fill", b.getAttribute("data-stream") === state.volStream);
+        });
+
+        btnWritePerm.textContent = state.brtPerm ? "Brightness Access: Granted" : "Grant Brightness Access";
+        btnWritePerm.classList.toggle("outline", state.brtPerm);
+        hToggleBrtPerm.textContent = state.brtPerm ? "Revoke Brt Perm" : "Grant Brt Perm";
+      }
+
+      function toggleMenu() {
+        if (state.cfgOpen) {
+          state.cfgOpen = false;
+          state.menuOpen = false;
+          render();
+          return;
+        }
+        state.menuOpen = !state.menuOpen;
+        render();
+      }
+
+      function setVolume(val) {
+        state.vol = Math.max(0, Math.min(100, val));
+        render();
+        if (state.sysVolUi) {
+          logMsg(state.volStream + " VOL " + state.vol + "% (SYS UI)");
+        }
+      }
+
+      function setBrightness(val) {
+        if (!state.brtPerm) {
+          logMsg("Grant WRITE_SETTINGS to adjust brightness");
+          render();
+          return;
+        }
+        state.brt = Math.max(10, Math.min(100, val));
+        render();
+      }
+
+      tabOverlay.onclick = function () { state.tab = "overlay"; render(); };
+      tabSetup.onclick = function () { state.tab = "setup"; state.menuOpen = false; state.cfgOpen = false; render(); };
+
+      a11yTrigger.onclick = toggleMenu;
+      scrim.onclick = function () { state.menuOpen = false; render(); };
+
+      document.getElementById("actPower").onclick = function () {
+        if (state.autoHide) state.menuOpen = false;
+        powerDialog.classList.add("open");
+        render();
+        logMsg("GLOBAL_ACTION_POWER_DIALOG");
+      };
+      document.getElementById("actLock").onclick = function () {
+        state.menuOpen = false;
+        lockScreen.classList.add("open");
+        render();
+        logMsg("GLOBAL_ACTION_LOCK_SCREEN");
+      };
+      document.getElementById("actShot").onclick = function () {
+        state.menuOpen = false;
+        render();
+        setTimeout(function () {
+          flashVeil.classList.add("on");
+          setTimeout(function () {
+            flashVeil.classList.remove("on");
+            logMsg("SCREENSHOT SAVED (MENU HIDDEN)");
+          }, 160);
+        }, 120);
+      };
+      document.getElementById("actDollar").onclick = function () {
+        state.cfgOpen = true;
+        render();
+      };
+
+      document.getElementById("volDown").onclick = function () { setVolume(state.vol - 10); };
+      document.getElementById("volUp").onclick = function () { setVolume(state.vol + 10); };
+      volRange.oninput = function () { setVolume(Number(volRange.value)); };
+
+      document.getElementById("brtDown").onclick = function () { setBrightness(state.brt - 10); };
+      document.getElementById("brtUp").onclick = function () { setBrightness(state.brt + 10); };
+      brtRange.oninput = function () { setBrightness(Number(brtRange.value)); };
+
+      document.getElementById("cfgClose").onclick = function () { state.cfgOpen = false; render(); };
+      cfgInvert.onclick = function () { state.inverted = !state.inverted; render(); };
+      cfgSysVol.onclick = function () { state.sysVolUi = !state.sysVolUi; render(); };
+      cfgAutoHide.onclick = function () { state.autoHide = !state.autoHide; render(); };
+      document.getElementById("cfgOpenSetup").onclick = function () {
+        state.cfgOpen = false;
+        state.menuOpen = false;
+        state.tab = "setup";
+        render();
+      };
+      document.querySelectorAll("#cfgStreams button").forEach(function (b) {
+        b.onclick = function () {
+          state.volStream = b.getAttribute("data-stream");
+          render();
+          logMsg("Volume stream: " + state.volStream);
+        };
+      });
+
+      document.getElementById("pwrClose1").onclick = function () { powerDialog.classList.remove("open"); logMsg("Restart triggered (mock)"); };
+      document.getElementById("pwrClose2").onclick = function () { powerDialog.classList.remove("open"); logMsg("Power off triggered (mock)"); };
+      document.getElementById("pwrCancel").onclick = function () { powerDialog.classList.remove("open"); };
+      lockScreen.onclick = function () { lockScreen.classList.remove("open"); logMsg("Device unlocked (mock)"); };
+
+      document.getElementById("btnOpenA11y").onclick = function () { logMsg("Intent: ACTION_ACCESSIBILITY_SETTINGS"); };
+      document.getElementById("btnAppInfo").onclick = function () { logMsg("Intent: ACTION_APPLICATION_DETAILS_SETTINGS"); };
+      btnWritePerm.onclick = function () {
+        state.brtPerm = !state.brtPerm;
+        render();
+        logMsg(state.brtPerm ? "WRITE_SETTINGS granted (mock)" : "Intent: ACTION_MANAGE_WRITE_SETTINGS");
+      };
+      document.getElementById("btnTestOverlay").onclick = function () {
+        state.tab = "overlay";
+        state.menuOpen = true;
+        render();
+      };
+
+      document.getElementById("hToggleMenu").onclick = toggleMenu;
+      document.getElementById("hToggleInvert").onclick = function () { state.inverted = !state.inverted; render(); };
+      hToggleBrtPerm.onclick = function () { state.brtPerm = !state.brtPerm; render(); };
+      document.getElementById("hReset").onclick = function () {
+        state.tab = "overlay";
+        state.menuOpen = true;
+        state.cfgOpen = false;
+        state.inverted = false;
+        state.vol = 60;
+        state.volStream = "MEDIA";
+        state.sysVolUi = false;
+        state.brt = 85;
+        state.brtPerm = true;
+        state.autoHide = true;
+        powerDialog.classList.remove("open");
+        lockScreen.classList.remove("open");
+        render();
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>
