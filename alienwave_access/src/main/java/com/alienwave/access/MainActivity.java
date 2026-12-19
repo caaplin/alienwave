@@ -130,7 +130,7 @@ public class MainActivity extends Activity {
 
         card3 = buildStepCard(
                 "3 · BRIGHTNESS CONTROL (OPTIONAL)",
-                "Grant Modify system settings once so the brightness slider adjusts screen brightness live.",
+                "Grant Modify system settings once so the brightness fader adjusts screen brightness live.",
                 "GRANT BRIGHTNESS ACCESS",
                 false,
                 p,
@@ -146,13 +146,15 @@ public class MainActivity extends Activity {
         writePermBtn = (Button) card3.getChildAt(card3.getChildCount() - 1);
         rootColumn.addView(card3);
 
+        rootColumn.addView(buildSettingsCard(p, gap));
+
         testBtn = AccessUi.actionButton(this, "TEST BOTTOM-RIGHT MENU", true, p);
         testBtn.setPadding(AccessUi.dp(this, 10), AccessUi.dp(this, 13),
                 AccessUi.dp(this, 10), AccessUi.dp(this, 13));
         testBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (!AccessMenuService.toggleFromActivity()) {
+                if (!AccessMenuService.showFromActivity()) {
                     toast("Enable Access in Accessibility Settings first");
                 }
             }
@@ -160,6 +162,108 @@ public class MainActivity extends Activity {
         rootColumn.addView(testBtn);
 
         setContentView(scrollView);
+    }
+
+    private LinearLayout buildSettingsCard(AccessUi.Palette p, int bottomGap) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(AccessUi.box(p.bg, p.fg, AccessUi.dp(this, 2)));
+        card.setPadding(AccessUi.dp(this, 12), AccessUi.dp(this, 10),
+                AccessUi.dp(this, 12), AccessUi.dp(this, 10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = bottomGap;
+        card.setLayoutParams(lp);
+
+        card.addView(AccessUi.monoText(this, "MENU SETTINGS", 11.5f, true, p.fg));
+
+        // Zero dividing lines between config rows
+        final boolean inv = prefs.getBoolean(AccessPrefsHelper.KEY_INVERTED, false);
+        addSettingToggleRow(card, "INVERT", inv ? "B/W" : "W/B", inv, p, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit().putBoolean(AccessPrefsHelper.KEY_INVERTED, !inv).apply();
+                buildUi();
+                refreshState();
+            }
+        });
+
+        LinearLayout streamRow = makeSettingRow("VOL STREAM", p);
+        LinearLayout streamBtns = new LinearLayout(this);
+        streamBtns.setOrientation(LinearLayout.HORIZONTAL);
+        final String curStream = AccessPrefsHelper.normalizeStreamName(
+                prefs.getString(AccessPrefsHelper.KEY_VOL_STREAM, AccessPrefsHelper.STREAM_MEDIA));
+        String[] streams = {
+                AccessPrefsHelper.STREAM_MEDIA,
+                AccessPrefsHelper.STREAM_RING,
+                AccessPrefsHelper.STREAM_ALARM
+        };
+        for (final String s : streams) {
+            Button b = AccessUi.actionButton(this, s, s.equals(curStream), p);
+            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 9.5f);
+            b.setPadding(AccessUi.dp(this, 7), AccessUi.dp(this, 6),
+                    AccessUi.dp(this, 7), AccessUi.dp(this, 6));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            blp.leftMargin = AccessUi.dp(this, 4);
+            b.setLayoutParams(blp);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    prefs.edit().putString(AccessPrefsHelper.KEY_VOL_STREAM, s).apply();
+                    buildUi();
+                    refreshState();
+                }
+            });
+            streamBtns.addView(b);
+        }
+        streamRow.addView(streamBtns);
+        card.addView(streamRow);
+
+        final boolean sysUi = prefs.getBoolean(AccessPrefsHelper.KEY_SYS_VOL_UI, false);
+        addSettingToggleRow(card, "SYS VOL UI", sysUi ? "ON" : "OFF", sysUi, p, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit().putBoolean(AccessPrefsHelper.KEY_SYS_VOL_UI, !sysUi).apply();
+                buildUi();
+                refreshState();
+            }
+        });
+
+        final boolean autoHide = prefs.getBoolean(AccessPrefsHelper.KEY_AUTO_HIDE, true);
+        addSettingToggleRow(card, "AUTO HIDE", autoHide ? "ON" : "OFF", autoHide, p, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit().putBoolean(AccessPrefsHelper.KEY_AUTO_HIDE, !autoHide).apply();
+                buildUi();
+                refreshState();
+            }
+        });
+
+        return card;
+    }
+
+    private LinearLayout makeSettingRow(String label, AccessUi.Palette p) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, AccessUi.dp(this, 6), 0, AccessUi.dp(this, 6));
+        TextView tv = AccessUi.monoText(this, label, 10.5f, true, p.fg);
+        tv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(tv);
+        return row;
+    }
+
+    private void addSettingToggleRow(LinearLayout parent, String label, String btnText,
+                                     boolean active, AccessUi.Palette p, View.OnClickListener onClick) {
+        LinearLayout row = makeSettingRow(label, p);
+        Button btn = AccessUi.actionButton(this, btnText, active, p);
+        btn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10f);
+        btn.setPadding(AccessUi.dp(this, 10), AccessUi.dp(this, 6),
+                AccessUi.dp(this, 10), AccessUi.dp(this, 6));
+        btn.setOnClickListener(onClick);
+        row.addView(btn);
+        parent.addView(row);
     }
 
     private LinearLayout buildStepCard(String title, String body, String buttonLabel,

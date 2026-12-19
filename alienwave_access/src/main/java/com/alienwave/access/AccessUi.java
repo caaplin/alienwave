@@ -3,13 +3,8 @@ package com.alienwave.access;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.ClipDrawable;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
-import android.graphics.drawable.LayerDrawable;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.widget.Button;
 import android.widget.TextView;
 
@@ -82,37 +77,5 @@ final class AccessUi {
         btn.setTextColor(filled ? p.invFg : p.fg);
         btn.setBackground(box(filled ? p.invBg : p.bg, p.fg, dp(ctx, 2)));
         return btn;
-    }
-
-    static Drawable seekDrawable(Context ctx, Palette p) {
-        int stroke = dp(ctx, 2);
-        int insetV = dp(ctx, 8);
-
-        GradientDrawable track = new GradientDrawable();
-        track.setShape(GradientDrawable.RECTANGLE);
-        track.setColor(p.bg);
-        track.setStroke(stroke, p.fg);
-
-        GradientDrawable fill = new GradientDrawable();
-        fill.setShape(GradientDrawable.RECTANGLE);
-        fill.setColor(p.fg);
-
-        ClipDrawable progress = new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL);
-        LayerDrawable layer = new LayerDrawable(new Drawable[]{
-                new InsetDrawable(track, 0, insetV, 0, insetV),
-                new InsetDrawable(progress, 0, insetV, 0, insetV)
-        });
-        layer.setId(0, android.R.id.background);
-        layer.setId(1, android.R.id.progress);
-        return layer;
-    }
-
-    static Drawable thumbDrawable(Context ctx, Palette p) {
-        GradientDrawable thumb = new GradientDrawable();
-        thumb.setShape(GradientDrawable.RECTANGLE);
-        thumb.setColor(p.fg);
-        thumb.setStroke(dp(ctx, 1), p.bg);
-        thumb.setSize(dp(ctx, 12), dp(ctx, 20));
-        return thumb;
     }
 }

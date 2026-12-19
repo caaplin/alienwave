@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave Access — 3 Compact-Giant Iterations</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F4F4F4;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      min-height: 100vh;
+      padding: 24px 20px 72px;
+      line-height: 1.48;
+    }
+
+    .px-img {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+      pointer-events: none;
+    }
+
+    .page-header {
+      max-width: 1140px;
+      margin: 0 auto 24px;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .head-main {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .head-main img {
+      width: 48px;
+      height: 48px;
+      border: 3px solid var(--fg);
+      background: #FFFFFF;
+      flex-shrink: 0;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .page-header p {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      margin-top: 2px;
+    }
+
+    .jump-nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .jump-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 2px solid var(--fg);
+      padding: 6px 11px;
+    }
+
+    .jump-nav a:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .asset-strip {
+      max-width: 1140px;
+      margin: 0 auto 28px;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .asset-title {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .asset-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .asset-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      border: 2px solid var(--fg);
+      padding: 5px 8px;
+      background: #FFFFFF;
+    }
+
+    .asset-item img {
+      width: 36px;
+      height: 36px;
+    }
+
+    .feed {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+    }
+
+    .iter-row {
+      display: grid;
+      grid-template-columns: 372px 1fr;
+      gap: 28px;
+      align-items: start;
+      background: var(--bg);
+      border: 3px solid var(--fg);
+      padding: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .iter-row { grid-template-columns: 1fr; }
+      .phone-wrap { align-items: center; }
+    }
+
+    .phone-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .phone-frame {
+      width: 356px;
+      max-width: 100%;
+      height: 620px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #EAEAEA;
+      color: var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-family: var(--font-mono);
+      user-select: none;
+    }
+
+    .screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .screen.inverted .tile-normal img,
+    .screen:not(.inverted) .tile-inv img {
+      filter: invert(1);
+    }
+
+    .p-status {
+      height: 22px;
+      padding: 0 10px;
+      background: #000000;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 900;
+      flex-shrink: 0;
+      z-index: 5;
+    }
+
+    .host-bg {
+      flex: 1;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+
+    .host-card {
+      border: 2px solid #000000;
+      background: #FFFFFF;
+      color: #000000;
+      padding: 9px 10px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .host-ghost-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      opacity: 0.25;
+      margin-top: 6px;
+    }
+
+    .host-ghost-lines span {
+      height: 10px;
+      background: #000000;
+      display: block;
+    }
+
+    .toast {
+      position: absolute;
+      top: 30px;
+      left: 10px;
+      right: 10px;
+      background: #000000;
+      color: #FFFFFF;
+      border: 2px solid #FFFFFF;
+      padding: 6px 9px;
+      font-size: 10px;
+      font-weight: 900;
+      text-transform: uppercase;
+      z-index: 70;
+      display: none;
+    }
+
+    .toast.show { display: block; }
+
+    .brt-veil {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    .flash-veil {
+      position: absolute;
+      inset: 0;
+      background: #FFFFFF;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 75;
+      transition: opacity 0.14s ease-out;
+    }
+
+    .flash-veil.on { opacity: 0.94; }
+
+    .lock-veil {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      color: #FFFFFF;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 80;
+      cursor: pointer;
+    }
+
+    .lock-veil.open { display: flex; }
+
+    .scrim {
+      position: absolute;
+      inset: 22px 0 42px 0;
+      background: rgba(0, 0, 0, 0.22);
+      z-index: 20;
+      display: none;
+    }
+
+    .scrim.open { display: block; }
+
+    .sys-nav {
+      height: 42px;
+      background: #000000;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 40;
+    }
+
+    .nav-sym {
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .nav-a11y {
+      position: absolute;
+      right: 6px;
+      top: 4px;
+      width: 34px;
+      height: 34px;
+      background: #FFFFFF;
+      border: 2px solid #FFFFFF;
+      padding: 2px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-a11y img {
+      width: 24px;
+      height: 24px;
+    }
+
+    .nav-a11y.open {
+      background: #000000;
+    }
+
+    .nav-a11y.open img {
+      filter: invert(1);
+    }
+
+    /* COMMON OVERLAY BUTTON BASE */
+    .dock {
+      position: absolute;
+      right: 8px;
+      bottom: 50px;
+      z-index: 30;
+      display: none;
+    }
+
+    .dock.open { display: flex; }
+
+    .ico-btn {
+      border: none;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-weight: 900;
+      text-transform: uppercase;
+      position: relative;
+    }
+
+    .ico-btn.tile-inv {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .ico-btn:active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .ico-btn:active img {
+      filter: invert(1);
+    }
+
+    .screen.inverted .ico-btn.tile-normal:active img {
+      filter: invert(0);
+    }
+
+    /* ===== ITERATION 1: MONOLITH SLAB (TALL SKINNY + VERTICAL FADERS) ===== */
+    .dock-1 {
+      width: 176px;
+      border: 3px solid var(--s-fg);
+      background: var(--s-bg);
+      flex-direction: row;
+      align-items: stretch;
+    }
+
+    .d1-faders {
+      width: 84px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-right: 3px solid var(--s-fg);
+    }
+
+    .v-fader {
+      position: relative;
+      height: 234px;
+      background: var(--s-bg);
+      cursor: ns-resize;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      touch-action: none;
+    }
+
+    .v-fader:first-child {
+      border-right: 2px solid var(--s-fg);
+    }
+
+    .v-fader-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--s-fg);
+      pointer-events: none;
+    }
+
+    .v-fader span {
+      position: relative;
+      z-index: 2;
+      font-size: 9px;
+      font-weight: 900;
+      color: #FFFFFF;
+      mix-blend-mode: difference;
+      pointer-events: none;
+    }
+
+    .d1-btns {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .d1-btns .ico-btn {
+      flex: 1;
+      width: 100%;
+    }
+
+    .d1-btns .ico-btn + .ico-btn {
+      border-top: 3px solid var(--s-fg);
+    }
+
+    .d1-btns img {
+      width: 48px;
+      height: 48px;
+    }
+
+    /* ===== ITERATION 2: TRIPLE-RAIL BLOCK (ULTRA-SHORT FLUSH BAR) ===== */
+    .dock-2 {
+      width: 248px;
+      border: 3px solid var(--s-fg);
+      background: var(--s-bg);
+      flex-direction: column;
+    }
+
+    .h-fader {
+      position: relative;
+      height: 42px;
+      background: var(--s-bg);
+      border-bottom: 3px solid var(--s-fg);
+      cursor: ew-resize;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      touch-action: none;
+    }
+
+    .h-fader-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      background: var(--s-fg);
+      pointer-events: none;
+    }
+
+    .h-fader span {
+      position: relative;
+      z-index: 2;
+      font-size: 11px;
+      font-weight: 900;
+      color: #FFFFFF;
+      mix-blend-mode: difference;
+      pointer-events: none;
+    }
+
+    .d2-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .d2-grid .ico-btn {
+      height: 104px;
+    }
+
+    .d2-grid .ico-btn + .ico-btn {
+      border-left: 3px solid var(--s-fg);
+    }
+
+    .d2-grid img {
+      width: 52px;
+      height: 52px;
+    }
+
+    /* ===== ITERATION 3: THUMB-ARC COCKPIT (ASYMMETRIC L-CLUSTER) ===== */
+    .dock-3 {
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0;
+      background: transparent;
+      border: none;
+    }
+
+    .d3-spine {
+      display: flex;
+      flex-direction: column;
+      width: 78px;
+      border: 3px solid var(--s-fg);
+      border-bottom: none;
+      background: var(--s-bg);
+    }
+
+    .d3-spine .ico-btn {
+      height: 70px;
+      width: 100%;
+    }
+
+    .d3-spine .ico-btn + .ico-btn {
+      border-top: 3px solid var(--s-fg);
+    }
+
+    .d3-spine img {
+      width: 48px;
+      height: 48px;
+    }
+
+    .d3-base {
+      display: flex;
+      align-items: stretch;
+      border: 3px solid var(--s-fg);
+      background: var(--s-bg);
+      width: 262px;
+      height: 92px;
+    }
+
+    .d3-bars {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border-right: 3px solid var(--s-fg);
+      min-width: 0;
+    }
+
+    .d3-bars .h-fader {
+      flex: 1;
+      height: auto;
+      border-bottom: none;
+      padding: 0 8px;
+    }
+
+    .d3-bars .h-fader + .h-fader {
+      border-top: 2px solid var(--s-fg);
+    }
+
+    .d3-lock {
+      width: 92px;
+      flex-shrink: 0;
+    }
+
+    .d3-lock img {
+      width: 60px;
+      height: 60px;
+    }
+
+    .helper-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: 356px;
+      max-width: 100%;
+    }
+
+    .h-btn {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--fg);
+      background: var(--bg);
+      color: var(--fg);
+      padding: 5px 9px;
+      cursor: pointer;
+    }
+
+    .h-btn:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    /* RIGHT SPEC COLUMN */
+    .spec-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .iter-tag {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 900;
+      background: #000000;
+      color: #FFFFFF;
+      padding: 4px 10px;
+      display: inline-block;
+      align-self: flex-start;
+      text-transform: uppercase;
+    }
+
+    .spec-col h2 {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .spec-box {
+      border: 3px solid var(--fg);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .spec-box h3 {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--fg);
+      padding-bottom: 4px;
+    }
+
+    .spec-box ul {
+      padding-left: 18px;
+      font-size: 0.86rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat {
+      border: 2px solid var(--fg);
+      padding: 8px;
+      font-family: var(--font-mono);
+      text-align: center;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 900;
+    }
+
+    .stat span {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="page-header">
+    <div class="head-main">
+      <img class="px-img" src="../icons/accessibility/icon.png" alt="Access Icon" />
+      <div>
+        <h1>Access Menu · 3 Compact-Giant Iterations</h1>
+        <p>Zero $ button (settings live inside the Access app) · ONLY POWER, SHOT, LOCK, VOL, BRT · LOCK locked bottom-right</p>
+      </div>
+    </div>
+    <nav class="jump-nav">
+      <a href="#iter1">01 Monolith</a>
+      <a href="#iter2">02 Triple-Rail</a>
+      <a href="#iter3">03 Thumb-Arc</a>
+    </nav>
+  </header>
+
+  <section class="asset-strip">
+    <span class="asset-title">Provided Assets · icons/accessibility/</span>
+    <div class="asset-list">
+      <div class="asset-item"><img class="px-img" src="../icons/accessibility/icon.png" alt="icon" />icon.png</div>
+      <div class="asset-item"><img class="px-img" src="../icons/accessibility/power.png" alt="power" />power.png</div>
+      <div class="asset-item"><img class="px-img" src="../icons/accessibility/screenshot.png" alt="screenshot" />screenshot.png</div>
+      <div class="asset-item"><img class="px-img" src="../icons/accessibility/lock.png" alt="lock" />lock.png</div>
+    </div>
+  </section>
+
+  <main class="feed">
+
+    <!-- ================= ITERATION 1 ================= -->
+    <section class="iter-row" id="iter1">
+      <div class="phone-wrap">
+        <div class="phone-frame">
+          <div class="screen" data-id="1">
+            <div class="p-status"><span>19:04</span><span class="js-status">VOL 60% · BRT 85%</span></div>
+            <div class="host-bg">
+              <div class="host-card">HOST APP UNDERNEATH · Drag vertical bars up/down</div>
+              <div class="host-ghost-lines"><span style="width:92%"></span><span style="width:68%"></span><span style="width:84%"></span></div>
+            </div>
+            <div class="scrim open"></div>
+
+            <div class="dock dock-1 open">
+              <div class="d1-faders">
+                <div class="v-fader" data-kind="vol">
+                  <div class="v-fader-fill" style="height:60%"></div>
+                  <span class="js-vol-pct">60%</span>
+                  <span>VOL</span>
+                </div>
+                <div class="v-fader" data-kind="brt">
+                  <div class="v-fader-fill" style="height:85%"></div>
+                  <span class="js-brt-pct">85%</span>
+                  <span>BRT</span>
+                </div>
+              </div>
+              <div class="d1-btns">
+                <button type="button" class="ico-btn tile-normal" data-act="power" title="Power"><img class="px-img" src="../icons/accessibility/power.png" alt="Power" /></button>
+                <button type="button" class="ico-btn tile-normal" data-act="shot" title="Screenshot"><img class="px-img" src="../icons/accessibility/screenshot.png" alt="Screenshot" /></button>
+                <button type="button" class="ico-btn tile-inv" data-act="lock" title="Lock Screen"><img class="px-img" src="../icons/accessibility/lock.png" alt="Lock" /></button>
+              </div>
+            </div>
+
+            <div class="toast"></div>
+            <div class="brt-veil"></div>
+            <div class="flash-veil"></div>
+            <div class="lock-veil"><strong style="font-size:26px">19:04</strong><span style="border:2px solid #FFF;padding:6px 12px;font-size:11px;font-weight:900">LOCKED · TAP TO WAKE</span></div>
+            <div class="sys-nav"><span class="nav-sym">◁</span><span class="nav-sym">○</span><span class="nav-sym">□</span><button type="button" class="nav-a11y open" data-act="toggle"><img class="px-img" src="../icons/accessibility/icon.png" alt="A11y" /></button></div>
+          </div>
+        </div>
+        <div class="helper-bar">
+          <button type="button" class="h-btn" data-h="toggle" data-target="1">Toggle</button>
+          <button type="button" class="h-btn" data-h="invert" data-target="1">Invert</button>
+          <button type="button" class="h-btn" data-h="reset" data-target="1">Reset</button>
+        </div>
+      </div>
+
+      <div class="spec-col">
+        <span class="iter-tag">Iteration 01 · Vertical Slab</span>
+        <h2>Monolith Slab</h2>
+        <div class="stat-row">
+          <div class="stat"><strong>176px</strong><span>Width</span></div>
+          <div class="stat"><strong>240px</strong><span>Height</span></div>
+          <div class="stat"><strong>48px</strong><span>Icon Size</span></div>
+        </div>
+        <div class="spec-box">
+          <h3>Why It Works</h3>
+          <ul>
+            <li>Only <strong>176px wide × 240px tall</strong> — barely touches the screen while giving every single trigger a giant <strong>~86×78px</strong> hitbox.</li>
+            <li>Pure 3-icon right column: <code>POWER</code>, <code>SHOT</code>, inverted <strong><code>LOCK</code> (bottom-right)</strong>. Zero <code>$</code> noise — config lives inside the <code>Access</code> app.</li>
+            <li>Twin <strong>234px tall vertical faders</strong> act like hardware mixer bars. Drag straight up/down anywhere on the bar.</li>
+            <li>Icons rendered at crisp <strong>2× nearest-neighbor (48×48px)</strong>.</li>
+          </ul>
+        </div>
+        <div class="spec-box">
+          <h3>Trade-Off</h3>
+          <ul>
+            <li>Slightly taller than Iteration 02, narrowest horizontally of all 3.</li>
+            <li>Zero text labels on icon buttons — relies entirely on your 4 crisp drawn icons.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ITERATION 2 ================= -->
+    <section class="iter-row" id="iter2">
+      <div class="phone-wrap">
+        <div class="phone-frame">
+          <div class="screen" data-id="2">
+            <div class="p-status"><span>19:04</span><span class="js-status">VOL 60% · BRT 85%</span></div>
+            <div class="host-bg">
+              <div class="host-card">HOST APP UNDERNEATH · Drag bars left/right</div>
+              <div class="host-ghost-lines"><span style="width:94%"></span><span style="width:76%"></span><span style="width:88%"></span><span style="width:62%"></span></div>
+            </div>
+            <div class="scrim open"></div>
+
+            <div class="dock dock-2 open">
+              <div class="h-fader" data-kind="vol">
+                <div class="h-fader-fill" style="width:60%"></div>
+                <span>VOL</span>
+                <span class="js-vol-pct">60%</span>
+              </div>
+              <div class="h-fader" data-kind="brt">
+                <div class="h-fader-fill" style="width:85%"></div>
+                <span>BRT</span>
+                <span class="js-brt-pct">85%</span>
+              </div>
+              <div class="d2-grid">
+                <button type="button" class="ico-btn tile-normal" data-act="power" title="Power"><img class="px-img" src="../icons/accessibility/power.png" alt="Power" /></button>
+                <button type="button" class="ico-btn tile-normal" data-act="shot" title="Screenshot"><img class="px-img" src="../icons/accessibility/screenshot.png" alt="Screenshot" /></button>
+                <button type="button" class="ico-btn tile-inv" data-act="lock" title="Lock Screen"><img class="px-img" src="../icons/accessibility/lock.png" alt="Lock" /></button>
+              </div>
+            </div>
+
+            <div class="toast"></div>
+            <div class="brt-veil"></div>
+            <div class="flash-veil"></div>
+            <div class="lock-veil"><strong style="font-size:26px">19:04</strong><span style="border:2px solid #FFF;padding:6px 12px;font-size:11px;font-weight:900">LOCKED · TAP TO WAKE</span></div>
+            <div class="sys-nav"><span class="nav-sym">◁</span><span class="nav-sym">○</span><span class="nav-sym">□</span><button type="button" class="nav-a11y open" data-act="toggle"><img class="px-img" src="../icons/accessibility/icon.png" alt="A11y" /></button></div>
+          </div>
+        </div>
+        <div class="helper-bar">
+          <button type="button" class="h-btn" data-h="toggle" data-target="2">Toggle</button>
+          <button type="button" class="h-btn" data-h="invert" data-target="2">Invert</button>
+          <button type="button" class="h-btn" data-h="reset" data-target="2">Reset</button>
+        </div>
+      </div>
+
+      <div class="spec-col">
+        <span class="iter-tag">Iteration 02 · Zero-Waste Strip</span>
+        <h2>Triple-Rail Block</h2>
+        <div class="stat-row">
+          <div class="stat"><strong>248px</strong><span>Width</span></div>
+          <div class="stat"><strong>194px</strong><span>Height</span></div>
+          <div class="stat"><strong>82×104</strong><span>Button Hit</span></div>
+        </div>
+        <div class="spec-box">
+          <h3>Why It Works</h3>
+          <ul>
+            <li><strong>Shortest menu of all 3 — only 194px tall!</strong> Zero padding, zero dead gaps, shared <code>3px</code> borders.</li>
+            <li>Two full-width <strong>42px thick horizontal scrub bars</strong> sit flush on top. Label and <code>%</code> sit directly inside using inverted contrast.</li>
+            <li>Single giant <strong>3-column icon rail</strong> below: <code>POWER</code> | <code>SHOT</code> | inverted <strong><code>LOCK</code> (bottom-right)</strong> with huge <code>52px</code> pixel art inside <code>82×104px</code> hit targets.</li>
+            <li>Removing <code>$</code> eliminated an entire row — leaves maximum screen clear above your thumb.</li>
+          </ul>
+        </div>
+        <div class="spec-box">
+          <h3>Trade-Off</h3>
+          <ul>
+            <li>Horizontal scrubbers are slightly more precise than vertical ones for small percentage tweaks.</li>
+            <li>Settings (theme, volume stream, auto-hide) live cleanly inside the <code>Access</code> app.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ITERATION 3 ================= -->
+    <section class="iter-row" id="iter3">
+      <div class="phone-wrap">
+        <div class="phone-frame">
+          <div class="screen" data-id="3">
+            <div class="p-status"><span>19:04</span><span class="js-status">VOL 60% · BRT 85%</span></div>
+            <div class="host-bg">
+              <div class="host-card">HOST APP UNDERNEATH · Asymmetric corner L-shape</div>
+              <div class="host-ghost-lines"><span style="width:72%"></span><span style="width:66%"></span><span style="width:70%"></span><span style="width:68%"></span><span style="width:50%"></span></div>
+            </div>
+            <div class="scrim open"></div>
+
+            <div class="dock dock-3 open">
+              <div class="d3-spine">
+                <button type="button" class="ico-btn tile-normal" data-act="power" title="Power"><img class="px-img" src="../icons/accessibility/power.png" alt="Power" /></button>
+                <button type="button" class="ico-btn tile-normal" data-act="shot" title="Screenshot"><img class="px-img" src="../icons/accessibility/screenshot.png" alt="Screenshot" /></button>
+              </div>
+              <div class="d3-base">
+                <div class="d3-bars">
+                  <div class="h-fader" data-kind="vol">
+                    <div class="h-fader-fill" style="width:60%"></div>
+                    <span>VOL</span>
+                    <span class="js-vol-pct">60%</span>
+                  </div>
+                  <div class="h-fader" data-kind="brt">
+                    <div class="h-fader-fill" style="width:85%"></div>
+                    <span>BRT</span>
+                    <span class="js-brt-pct">85%</span>
+                  </div>
+                </div>
+                <button type="button" class="ico-btn tile-inv d3-lock" data-act="lock" title="Lock Screen"><img class="px-img" src="../icons/accessibility/lock.png" alt="Lock" /></button>
+              </div>
+            </div>
+
+            <div class="toast"></div>
+            <div class="brt-veil"></div>
+            <div class="flash-veil"></div>
+            <div class="lock-veil"><strong style="font-size:26px">19:04</strong><span style="border:2px solid #FFF;padding:6px 12px;font-size:11px;font-weight:900">LOCKED · TAP TO WAKE</span></div>
+            <div class="sys-nav"><span class="nav-sym">◁</span><span class="nav-sym">○</span><span class="nav-sym">□</span><button type="button" class="nav-a11y open" data-act="toggle"><img class="px-img" src="../icons/accessibility/icon.png" alt="A11y" /></button></div>
+          </div>
+        </div>
+        <div class="helper-bar">
+          <button type="button" class="h-btn" data-h="toggle" data-target="3">Toggle</button>
+          <button type="button" class="h-btn" data-h="invert" data-target="3">Invert</button>
+          <button type="button" class="h-btn" data-h="reset" data-target="3">Reset</button>
+        </div>
+      </div>
+
+      <div class="spec-col">
+        <span class="iter-tag">Iteration 03 · Wild Asymmetric L</span>
+        <h2>Thumb-Arc Cockpit</h2>
+        <div class="stat-row">
+          <div class="stat"><strong>262px</strong><span>Base Width</span></div>
+          <div class="stat"><strong>92×92px</strong><span>LOCK Tile</span></div>
+          <div class="stat"><strong>60px</strong><span>LOCK Icon</span></div>
+        </div>
+        <div class="spec-box">
+          <h3>Why It Works</h3>
+          <ul>
+            <li>Ditches the wasted top-left rectangle completely — an <strong>open L-corner</strong> wraps directly around the right thumb sweep arc.</li>
+            <li><strong>Massive 92×92px bottom-right LOCK anchor</strong> with a huge <strong>60px pixel icon</strong>. Literally impossible to miss even one-handed while walking.</li>
+            <li><code>POWER</code> and <code>SHOT</code> climb up a tight <strong>78px right-edge spine</strong> right above <code>LOCK</code>.</li>
+            <li>Without <code>$</code>, the twin chunky horizontal sliders (<code>VOL</code> / <code>BRT</code>) get <strong>164px travel</strong> while shrinking total width from 286px to 262px!</li>
+          </ul>
+        </div>
+        <div class="spec-box">
+          <h3>Trade-Off</h3>
+          <ul>
+            <li>Wildest silhouette — instantly iconic and leaves 75%+ of the top-left screen untouched.</li>
+            <li>Settings live cleanly inside the <code>Access</code> app.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      document.querySelectorAll(".screen").forEach(function (screen) {
+        const st = {
+          open: true,
+          inverted: false,
+          vol: 60,
+          brt: 85
+        };
+
+        const scrim = screen.querySelector(".scrim");
+        const dock = screen.querySelector(".dock");
+        const navBtn = screen.querySelector(".nav-a11y");
+        const statusEl = screen.querySelector(".js-status");
+        const toast = screen.querySelector(".toast");
+        const brtVeil = screen.querySelector(".brt-veil");
+        const flashVeil = screen.querySelector(".flash-veil");
+        const lockVeil = screen.querySelector(".lock-veil");
+        let tmr = null;
+
+        function ping(msg) {
+          toast.textContent = msg;
+          toast.classList.add("show");
+          clearTimeout(tmr);
+          tmr = setTimeout(function () { toast.classList.remove("show"); }, 1600);
+        }
+
+        function sync() {
+          screen.classList.toggle("inverted", st.inverted);
+          dock.classList.toggle("open", st.open);
+          scrim.classList.toggle("open", st.open);
+          navBtn.classList.toggle("open", st.open);
+
+          statusEl.textContent = "VOL " + st.vol + "% · BRT " + st.brt + "%";
+          brtVeil.style.opacity = String(((100 - st.brt) / 100) * 0.62);
+
+          screen.querySelectorAll(".js-vol-pct").forEach(function (el) { el.textContent = st.vol + "%"; });
+          screen.querySelectorAll(".js-brt-pct").forEach(function (el) { el.textContent = st.brt + "%"; });
+          screen.querySelectorAll(".v-fader").forEach(function (el) {
+            const k = el.getAttribute("data-kind");
+            el.querySelector(".v-fader-fill").style.height = (k === "vol" ? st.vol : st.brt) + "%";
+          });
+          screen.querySelectorAll(".h-fader").forEach(function (el) {
+            const k = el.getAttribute("data-kind");
+            el.querySelector(".h-fader-fill").style.width = (k === "vol" ? st.vol : st.brt) + "%";
+          });
+        }
+
+        function bindFader(el, vertical) {
+          const kind = el.getAttribute("data-kind");
+          let active = false;
+          function apply(e) {
+            const r = el.getBoundingClientRect();
+            const ratio = vertical
+              ? 1 - ((e.clientY - r.top) / r.height)
+              : (e.clientX - r.left) / r.width;
+            const min = kind === "brt" ? 10 : 0;
+            const pct = Math.max(min, Math.min(100, Math.round(ratio * 100)));
+            if (kind === "vol") st.vol = pct;
+            else st.brt = pct;
+            sync();
+          }
+          el.addEventListener("pointerdown", function (e) {
+            active = true;
+            el.setPointerCapture(e.pointerId);
+            apply(e);
+          });
+          el.addEventListener("pointermove", function (e) {
+            if (active) apply(e);
+          });
+          el.addEventListener("pointerup", function () { active = false; });
+          el.addEventListener("pointercancel", function () { active = false; });
+        }
+
+        screen.querySelectorAll(".v-fader").forEach(function (el) { bindFader(el, true); });
+        screen.querySelectorAll(".h-fader").forEach(function (el) { bindFader(el, false); });
+
+        scrim.onclick = function () { st.open = false; sync(); };
+        lockVeil.onclick = function () { lockVeil.classList.remove("open"); ping("Woke device"); };
+
+        screen.querySelectorAll("[data-act]").forEach(function (btn) {
+          btn.onclick = function () {
+            const act = btn.getAttribute("data-act");
+            if (act === "toggle") {
+              st.open = !st.open;
+            } else if (act === "power") {
+              st.open = false;
+              ping("GLOBAL_ACTION_POWER_DIALOG");
+            } else if (act === "lock") {
+              st.open = false;
+              lockVeil.classList.add("open");
+            } else if (act === "shot") {
+              st.open = false;
+              sync();
+              setTimeout(function () {
+                flashVeil.classList.add("on");
+                setTimeout(function () {
+                  flashVeil.classList.remove("on");
+                  ping("Screenshot saved (menu hidden)");
+                }, 150);
+              }, 110);
+              return;
+            }
+            sync();
+          };
+        });
+
+        const id = screen.getAttribute("data-id");
+        document.querySelectorAll('.h-btn[data-target="' + id + '"]').forEach(function (hb) {
+          hb.onclick = function () {
+            const h = hb.getAttribute("data-h");
+            if (h === "toggle") {
+              st.open = !st.open;
+            } else if (h === "invert") {
+              st.inverted = !st.inverted;
+            } else if (h === "reset") {
+              st.open = true; st.inverted = false;
+              st.vol = 60; st.brt = 85;
+              lockVeil.classList.remove("open");
+            }
+            sync();
+          };
+        });
+
+        sync();
+      });
+    })();
+  </script>
+</body>
+</html>
