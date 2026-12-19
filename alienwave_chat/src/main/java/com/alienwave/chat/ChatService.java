@@ -1,9 +1,12 @@
 package com.alienwave.chat;
 
+import android.app.Notification;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -15,6 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Background WebSocket listener that persists incoming events to SQLite and triggers notifications.
+ * Uses START_NOT_STICKY and explicit API 29+/34 foregroundServiceType to prevent process kills.
  */
 public class ChatService extends Service {
 
@@ -29,6 +33,7 @@ public class ChatService extends Service {
 
     public static final String MODE_WS = "WS";
     public static final String MODE_POLL = "POLL";
+    public static final String ACTION_RECONNECT = "com.alienwave.chat.ACTION_RECONNECT";
 
     public interface EventListener {
         void onConnectionStateChanged(boolean online, String label);
@@ -39,9 +44,11 @@ public class ChatService extends Service {
     private static volatile EventListener activeListener;
     private static volatile String activePeerIdVisible;
     private static volatile boolean uiForeground = false;
+    private static volatile boolean serviceRunning = false;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private boolean foregroundActive = false;
     private Thread workerThread;
     private ChatStore store;
     private volatile ChatClient.WsSession currentSession;
@@ -52,41 +59,84 @@ public class ChatService extends Service {
         activeListener = listener;
     }
 
-    public static void startOrRestart(Context ctx) {
-        Intent i = new Intent(ctx.getApplicationContext(), ChatService.class);
-        try {
-            ctx.getApplicationContext().startForegroundService(i);
-        } catch (RuntimeException ignored) {
-            try {
-                ctx.getApplicationContext().startService(i);
-            } catch (RuntimeException ignored2) {
-            }
-        }
+    public static boolean isServiceRunning() {
+        return serviceRunning;
     }
 
-    public static void stopServiceNow(Context ctx) {
-        ctx.getApplicationContext().stopService(new Intent(ctx.getApplicationContext(), ChatService.class));
+    public static void startIfNeeded(Context ctx) {
+        if (serviceRunning) {
+            return;
+        }
+        startInternal(ctx, false);
+    }
+
+    public static void reconnect(Context ctx) {
+        startInternal(ctx, true);
+    }
+
+    private static void startInternal(Context ctx, boolean forceReconnect) {
+        Context app = ctx.getApplicationContext();
+        Intent i = new Intent(app, ChatService.class);
+        if (forceReconnect) {
+            i.setAction(ACTION_RECONNECT);
+        }
+        try {
+            if (uiForeground) {
+                app.startForegroundService(i);
+            } else {
+                app.startService(i);
+            }
+        } catch (RuntimeException e) {
+            CrashLogger.record(app, "startService failed", e);
+        }
     }
 
     @Override
     public void onCreate() {
         super.onCreate();
+        CrashLogger.install(this);
         store = new ChatStore(this);
+        foregroundActive = enterForegroundSafely();
+        if (!foregroundActive) {
+            stopSelf();
+            return;
+        }
+        serviceRunning = true;
+    }
+
+    private boolean enterForegroundSafely() {
         try {
-            startForeground(NotificationHelper.NOTIF_SYNC_ID,
-                    NotificationHelper.buildSyncNotification(this, "Listening for messages"));
-        } catch (RuntimeException ignored) {
+            Notification notif = NotificationHelper.buildSyncNotification(this, "Listening for messages");
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(
+                        NotificationHelper.NOTIF_SYNC_ID,
+                        notif,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                );
+            } else {
+                startForeground(NotificationHelper.NOTIF_SYNC_ID, notif);
+            }
+            return true;
+        } catch (RuntimeException e) {
+            CrashLogger.record(this, "startForeground failed", e);
+            return false;
         }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        startWorkerIfNeeded();
-        return START_STICKY;
+        if (!foregroundActive) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        boolean reconnectRequested = intent != null && ACTION_RECONNECT.equals(intent.getAction());
+        startWorkerIfNeeded(reconnectRequested);
+        return START_NOT_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        serviceRunning = false;
         running.set(false);
         ChatClient.WsSession s = currentSession;
         if (s != null) {
@@ -103,7 +153,7 @@ public class ChatService extends Service {
         return null;
     }
 
-    private void startWorkerIfNeeded() {
+    private void startWorkerIfNeeded(boolean reconnectRequested) {
         if (running.compareAndSet(false, true)) {
             workerThread = new Thread(new Runnable() {
                 @Override
@@ -112,7 +162,7 @@ public class ChatService extends Service {
                 }
             }, "awchat-ws-loop");
             workerThread.start();
-        } else {
+        } else if (reconnectRequested) {
             ChatClient.WsSession s = currentSession;
             if (s != null) {
                 s.close();

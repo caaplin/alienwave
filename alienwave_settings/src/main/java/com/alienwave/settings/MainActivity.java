@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (configBackdrop.getVisibility() == View.VISIBLE) {
-            configBackdrop.setVisibility(View.GONE);
+            hideConfig();
             return;
         }
         if (currentModuleId != null) {
@@ -184,6 +184,7 @@ public class MainActivity extends Activity {
         dollarFab.setText("$");
         dollarFab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         dollarFab.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        dollarFab.setStateListAnimator(null);
         FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(
                 BrutalistUi.dp(this, 52), BrutalistUi.dp(this, 52));
         fabLp.gravity = Gravity.BOTTOM | Gravity.END;
@@ -204,7 +205,7 @@ public class MainActivity extends Activity {
         configBackdrop.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                configBackdrop.setVisibility(View.GONE);
+                hideConfig();
             }
         });
 
@@ -741,7 +742,7 @@ public class MainActivity extends Activity {
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                configBackdrop.setVisibility(View.GONE);
+                hideConfig();
             }
         });
         head.addView(headTitle);
@@ -774,7 +775,7 @@ public class MainActivity extends Activity {
                 currentModuleId = null;
                 searchQuery = "";
                 searchInput.setText("");
-                configBackdrop.setVisibility(View.GONE);
+                hideConfig();
                 renderContent();
             }
         });
@@ -782,12 +783,26 @@ public class MainActivity extends Activity {
         addConfigRow("SYSTEM", "ANDROID SETTINGS", false, p, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                configBackdrop.setVisibility(View.GONE);
+                hideConfig();
                 launchAction(Settings.ACTION_SETTINGS);
             }
         });
 
+        showConfig();
+    }
+
+    private void showConfig() {
         configBackdrop.setVisibility(View.VISIBLE);
+        if (dollarFab != null) {
+            dollarFab.setVisibility(View.GONE);
+        }
+    }
+
+    private void hideConfig() {
+        configBackdrop.setVisibility(View.GONE);
+        if (dollarFab != null) {
+            dollarFab.setVisibility(View.VISIBLE);
+        }
     }
 
     private void addConfigRow(String label, String btnLabel, boolean active, BrutalistUi.Palette p,

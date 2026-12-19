@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave Fixes Report — 2026-12-19 (ASD-STE100)</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F2F2F2;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 20px;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      line-height: 1.65;
+      padding: 28px 20px 80px;
+    }
+
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 34px;
+    }
+
+    .page-header {
+      background: var(--bg);
+      border: 4px solid var(--fg);
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.65rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      line-height: 1.2;
+    }
+
+    .page-header p {
+      font-size: 1.02rem;
+    }
+
+    .jump-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .jump-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 3px solid var(--fg);
+      padding: 8px 14px;
+    }
+
+    .jump-nav a:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .section-card {
+      background: var(--bg);
+      border: 4px solid var(--fg);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      border-bottom: 4px solid var(--fg);
+      padding-bottom: 14px;
+    }
+
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 5px 12px;
+      display: inline-block;
+    }
+
+    .section-card h2 {
+      font-family: var(--font-mono);
+      font-size: 1.38rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 1.25;
+      margin-top: 6px;
+    }
+
+    .sub-box {
+      border: 3px solid var(--fg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sub-box h3 {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 3px solid var(--fg);
+      padding-bottom: 6px;
+    }
+
+    .sub-box ul,
+    .sub-box ol {
+      padding-left: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      font-weight: 700;
+      border: 2px solid var(--fg);
+      padding: 0 5px;
+      overflow-wrap: anywhere;
+    }
+
+    pre.code-block {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.5;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 14px 16px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* TWO-COLUMN MERGE SKETCH */
+    .sketch-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .sketch-grid {
+        grid-template-columns: 1fr;
+      }
+      .phone-wrap {
+        display: flex;
+        justify-content: center;
+      }
+    }
+
+    .icon-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icon-preview {
+      width: 48px;
+      height: 48px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      border: 3px solid var(--fg);
+      background: #FFFFFF;
+    }
+
+    /* INTERACTIVE PHONE SKETCH */
+    .phone-frame {
+      width: 368px;
+      max-width: 100%;
+      height: 670px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      flex: 1;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    .phone-screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .p-status {
+      height: 26px;
+      padding: 0 10px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .p-appbar {
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .p-title {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .p-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .p-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 900;
+      border: 2px solid var(--s-fg);
+      padding: 3px 6px;
+    }
+
+    .p-modebar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 2px solid var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .p-mode-btn {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      padding: 9px 6px;
+      border: none;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      cursor: pointer;
+    }
+
+    .p-mode-btn + .p-mode-btn {
+      border-left: 2px solid var(--s-fg);
+    }
+
+    .p-mode-btn.active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .p-navbar {
+      display: flex;
+      align-items: stretch;
+      border-bottom: 2px solid var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .p-nav-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: none;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      padding: 8px 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .p-nav-btn.right {
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-left: 2px solid var(--s-fg);
+    }
+
+    .p-nav-label {
+      flex: 1;
+      min-width: 0;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px;
+      padding-bottom: 78px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .p-row {
+      border: 2px solid var(--s-fg);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .p-row:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .p-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .p-grid.two {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .p-tile {
+      border: 2px solid var(--s-fg);
+      height: 92px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 900;
+      cursor: pointer;
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .p-tile:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .p-fab-stack {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      gap: 8px;
+      z-index: 15;
+    }
+
+    .p-fab-stack.hidden {
+      display: none;
+    }
+
+    .p-fab {
+      width: 44px;
+      height: 44px;
+      border: 3px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .p-fab.fill {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .p-viewer {
+      position: absolute;
+      inset: 26px 0 0 0;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      display: none;
+      flex-direction: column;
+      z-index: 20;
+    }
+
+    .p-viewer.open {
+      display: flex;
+    }
+
+    .p-canvas {
+      flex: 1;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 900;
+      text-align: center;
+    }
+
+    .p-canvas-box {
+      border: 3px solid var(--s-inv-fg);
+      width: 100%;
+      height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .p-meta {
+      border-top: 2px solid var(--s-fg);
+      padding: 10px 70px 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .p-modal-bg {
+      position: absolute;
+      inset: 26px 0 0 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      z-index: 30;
+    }
+
+    .p-modal-bg.open {
+      display: flex;
+    }
+
+    .p-sheet {
+      width: 100%;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-top: 3px solid var(--s-fg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .p-sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--s-fg);
+      padding-bottom: 6px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .p-cfg-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 900;
+      padding: 4px 0;
+    }
+
+    .p-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    .p-btn.fill {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .p-toast {
+      position: absolute;
+      top: 30px;
+      left: 8px;
+      right: 8px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: 2px solid var(--s-fg);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      display: none;
+      z-index: 40;
+    }
+
+    .p-toast.show {
+      display: block;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 820px) {
+      .status-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .mini-summary {
+      border: 3px solid var(--fg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mini-summary strong {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="page-header">
+      <h1>Alienwave Fixes Report</h1>
+      <p>
+        This report explains the bugs in <code>202612190000-fixes.md</code>.
+        It uses Simplified Technical English (ASD-STE100).
+        No app code is changed yet.
+      </p>
+      <nav class="jump-nav" aria-label="Jump links">
+        <a href="#summary">Summary</a>
+        <a href="#settings-fix">Settings $ Bug</a>
+        <a href="#chat-crash">Chat Close Bug</a>
+        <a href="#chat-notif">Chat Notification Bug</a>
+        <a href="#merge-sketch">Merge Files + Gallery</a>
+      </nav>
+    </header>
+
+    <!-- ==================== SUMMARY ==================== -->
+    <section class="section-card" id="summary">
+      <div class="section-top">
+        <div>
+          <span class="tag">Overview</span>
+          <h2>Three Work Items</h2>
+        </div>
+      </div>
+
+      <div class="status-grid">
+        <div class="mini-summary">
+          <strong>1. Settings App</strong>
+          <p>The <code>$</code> button stays above the config panel. We must disable its shadow height and hide it when the panel opens.</p>
+        </div>
+        <div class="mini-summary">
+          <strong>2. Chat App</strong>
+          <p>The app closes on task switch and on first reopen. Also, a tap on a notification does not open the chat thread.</p>
+        </div>
+        <div class="mini-summary">
+          <strong>3. Merge Sketch</strong>
+          <p>Combine File Manager and Gallery into one app. Keep the square File Manager icon.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ITEM 1: SETTINGS $ OVERLAP ==================== -->
+    <section class="section-card" id="settings-fix">
+      <div class="section-top">
+        <div>
+          <span class="tag">Item 3 · alienwave_settings</span>
+          <h2>The $ Button Draws On Top Of The Config Panel</h2>
+        </div>
+      </div>
+
+      <div class="sub-box">
+        <h3>Problem</h3>
+        <p>When you tap the <code>$</code> button in Settings, the config panel opens. The <code>$</code> button stays visible on top of the panel.</p>
+      </div>
+
+      <div class="sub-box">
+        <h3>Why This Happens</h3>
+        <ol>
+          <li><code>dollarFab</code> is an Android <code>Button</code> in <code>MainActivity.java</code> (line 183).</li>
+          <li>On Android API 21 and newer, a <code>Button</code> gets a default <code>StateListAnimator</code>. That animator raises the button higher in Z depth.</li>
+          <li><code>configBackdrop</code> is a <code>FrameLayout</code> (line 201). It has a Z depth of zero.</li>
+          <li>Android draws higher views on top of lower views. So Android draws <code>dollarFab</code> on top of <code>configBackdrop</code>.</li>
+          <li><code>openConfigSheet()</code> (line 729) does not hide <code>dollarFab</code>. The close handlers also do not restore <code>dollarFab</code>.</li>
+        </ol>
+      </div>
+
+      <div class="sub-box">
+        <h3>Assumptions</h3>
+        <ul>
+          <li>The Settings app uses the same brutalist flat style as File Manager and Gallery.</li>
+          <li>No shadow or raised Z depth is needed on the <code>$</code> button.</li>
+          <li>One single rule must control the <code>$</code> button state.</li>
+        </ul>
+      </div>
+
+      <div class="sub-box">
+        <h3>New Design</h3>
+        <ul>
+          <li>Call <code>dollarFab.setStateListAnimator(null)</code> during setup.</li>
+          <li>Add two helper methods: <code>showConfig()</code> and <code>hideConfig()</code>.</li>
+          <li><code>showConfig()</code> shows <code>configBackdrop</code> and sets <code>dollarFab</code> to <code>View.GONE</code>.</li>
+          <li><code>hideConfig()</code> hides <code>configBackdrop</code> and sets <code>dollarFab</code> to <code>View.VISIBLE</code>.</li>
+          <li>Every open path calls <code>showConfig()</code>. Every close path (<code>X</code>, outside tap, <code>HOME</code>, <code>SYSTEM</code>, Back key) calls <code>hideConfig()</code>.</li>
+        </ul>
+        <pre class="code-block">private void showConfig() {
+    configBackdrop.setVisibility(View.VISIBLE);
+    dollarFab.setVisibility(View.GONE);
+}
+
+private void hideConfig() {
+    configBackdrop.setVisibility(View.GONE);
+    dollarFab.setVisibility(View.VISIBLE);
+}</pre>
+      </div>
+    </section>
+
+    <!-- ==================== ITEM 2: CHAT CLOSE / CRASH ==================== -->
+    <section class="section-card" id="chat-crash">
+      <div class="section-top">
+        <div>
+          <span class="tag">Item 4A · alienwave_chat</span>
+          <h2>The Chat App Closes On Task Switch And First Reopen</h2>
+        </div>
+      </div>
+
+      <div class="sub-box">
+        <h3>Problem</h3>
+        <ul>
+          <li>You open Chat, switch to another app, and return to Chat. Chat closes.</li>
+          <li>You close Chat after use, and open Chat again. Chat closes on the first tap. Chat opens only on the second tap.</li>
+        </ul>
+      </div>
+
+      <div class="sub-box">
+        <h3>Why This Happens</h3>
+        <ol>
+          <li>
+            <strong>Ignored foreground service error:</strong>
+            <code>ChatService.startOrRestart()</code> calls <code>startForegroundService(i)</code> (<code>ChatService.java</code>, line 58).
+            Android requires the service to call <code>startForeground()</code> within 5 seconds.
+            <code>ChatService.onCreate()</code> catches and ignores every <code>RuntimeException</code> (lines 76 to 79).
+            If <code>startForeground()</code> fails on Android 12 to 14, the error disappears.
+            Five seconds later, Android kills the entire app process.
+          </li>
+          <li>
+            <strong>Bad service type call on Android 14:</strong>
+            <code>ChatService.onCreate()</code> calls the old 2-argument <code>startForeground(id, notification)</code>.
+            On API 34 (<code>targetSdk 34</code>), Android strictly checks <code>FOREGROUND_SERVICE_TYPE_DATA_SYNC</code>.
+            Passing the explicit type flag is safer and prevents type errors.
+          </li>
+          <li>
+            <strong><code>START_STICKY</code> restart loop:</strong>
+            <code>ChatService.onStartCommand()</code> returns <code>START_STICKY</code> (line 85).
+            After you close Chat, Android can restart <code>ChatService</code> in the background.
+            On Android 12 to 14, a background start of a foreground service is blocked.
+            The first reopen hits this bad service state and kills the process.
+            Because that crash clears the bad process, the second tap starts a clean process and opens.
+          </li>
+          <li>
+            <strong>Repeated restarts in <code>onStart()</code>:</strong>
+            <code>MainActivity.onStart()</code> calls <code>ChatService.startOrRestart(this)</code> every time you return (line 118).
+            If <code>ChatService</code> is already running, <code>startWorkerIfNeeded()</code> closes the active WebSocket (line 118 of <code>ChatService.java</code>).
+            Every task switch restarts the service and drops the socket.
+          </li>
+          <li>
+            <strong>Missing dead-activity checks:</strong>
+            Several <code>mainHandler.post(...)</code> callbacks in <code>MainActivity.java</code> do not check <code>isFinishing()</code> or <code>isDestroyed()</code>.
+            If a network call finishes after Android destroys the screen, the callback can touch old views.
+          </li>
+        </ol>
+      </div>
+
+      <div class="sub-box">
+        <h3>Assumptions</h3>
+        <ul>
+          <li>We do not have the phone <code>adb logcat</code> crash trace yet.</li>
+          <li>The root causes above come directly from the Java code and Android 12 to 14 rules.</li>
+          <li>A chat app does not need to crash if Android blocks a background service.</li>
+        </ul>
+      </div>
+
+      <div class="sub-box">
+        <h3>New Design</h3>
+        <ol>
+          <li>
+            <strong>Keep the app alive if foreground start fails:</strong>
+            In <code>ChatService.onCreate()</code>, pass <code>ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC</code> on API 29 and newer.
+            If <code>startForeground()</code> fails, do not ignore it silently. Call <code>stopSelf()</code> immediately so Android does not kill the process 5 seconds later.
+          </li>
+          <li>
+            <strong>Change <code>START_STICKY</code> to <code>START_NOT_STICKY</code>:</strong>
+            Do not let Android restart <code>ChatService</code> when the user closes the app.
+            Start the service only when <code>MainActivity</code> is visible in the foreground.
+          </li>
+          <li>
+            <strong>Do not restart an active service on task switch:</strong>
+            Add a static flag <code>ChatService.isRunning()</code>.
+            In <code>MainActivity.onStart()</code>, start <code>ChatService</code> only if it is not already running.
+            Send a separate <code>ACTION_RECONNECT</code> intent only when the user changes the server URL, API key, or mode.
+          </li>
+          <li>
+            <strong>Use a clean in-activity fallback connection:</strong>
+            If Android denies the foreground service, run the WebSocket loop inside <code>MainActivity</code> while the app is open.
+          </li>
+          <li>
+            <strong>Add safety checks and a small crash log:</strong>
+            Check <code>if (isFinishing() || isDestroyed()) return;</code> in every UI callback.
+            Write the last uncaught crash trace to app private storage.
+            Add a <code>LAST CRASH</code> row in <code>$ CONFIG</code> so the user can read the exact error on the phone.
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ==================== ITEM 3: CHAT NOTIFICATION TAP ==================== -->
+    <section class="section-card" id="chat-notif">
+      <div class="section-top">
+        <div>
+          <span class="tag">Item 4B · alienwave_chat</span>
+          <h2>A Tap On A Notification Does Not Open The Chat</h2>
+        </div>
+      </div>
+
+      <div class="sub-box">
+        <h3>Problem</h3>
+        <p>When a message arrives, the user taps the notification. The app does not open and does not show the chat thread.</p>
+      </div>
+
+      <div class="sub-box">
+        <h3>Why This Happens</h3>
+        <ol>
+          <li>
+            <strong>Missing <code>FLAG_ACTIVITY_NEW_TASK</code> in system notifications:</strong>
+            <code>NotificationHelper.java</code> builds intents with only <code>FLAG_ACTIVITY_SINGLE_TOP | FLAG_ACTIVITY_CLEAR_TOP</code> (lines 53, 77, 102).
+            <code>ChatService</code> calls these methods from a Service context, not an Activity context.
+            Without <code>FLAG_ACTIVITY_NEW_TASK</code>, Android can ignore or fail to open the task when the app is closed or in the background.
+          </li>
+          <li>
+            <strong>Stale visible-peer state on <code>onNewIntent()</code>:</strong>
+            <code>MainActivity.onNewIntent()</code> updates <code>activePeer</code> (line 109).
+            It does not call <code>ChatService.setUiState(true, peerId, this)</code>.
+            So <code>ChatService</code> keeps an old <code>activePeerIdVisible</code> value.
+          </li>
+          <li>
+            <strong>Unclickable in-app notification:</strong>
+            When the app is already open on another chat, <code>MainActivity.onIncomingMessage()</code> shows a normal Android <code>Toast</code> (line 158).
+            A user cannot tap a <code>Toast</code>. It only shows text and disappears.
+          </li>
+          <li>
+            <strong>Peer lookup can be empty after cold start:</strong>
+            <code>handleOpenPeerIntent()</code> calls <code>store.findPeer(peerId)</code> (line 187).
+            If the peer row is missing or renamed, it skips opening the thread.
+          </li>
+        </ol>
+      </div>
+
+      <div class="sub-box">
+        <h3>Assumptions</h3>
+        <ul>
+          <li>The user can tap either the Android system notification shade OR the in-app alert banner.</li>
+          <li>Both taps must open the exact chat thread for that sender.</li>
+        </ul>
+      </div>
+
+      <div class="sub-box">
+        <h3>New Design</h3>
+        <ul>
+          <li>Add <code>Intent.FLAG_ACTIVITY_NEW_TASK</code> to every notification <code>Intent</code> in <code>NotificationHelper.java</code>.</li>
+          <li>Use a unique non-zero <code>requestCode</code> per sender (for example <code>(peerId.hashCode() &amp; 0x7fffffff) + 100</code>).</li>
+          <li>Store both <code>EXTRA_PEER_ID</code> and <code>EXTRA_PEER_USERNAME</code> in the notification <code>Intent</code>.</li>
+          <li>If <code>store.findPeer(peerId)</code> returns null, create a temporary <code>Peer</code> object from those extras and sync history immediately.</li>
+          <li>Call <code>ChatService.setUiState(true, activePeer.userId, this)</code> inside <code>onNewIntent()</code>.</li>
+          <li>Replace the in-app <code>Toast</code> with a clickable top banner inside <code>MainActivity</code>. A tap on that banner opens the sender thread immediately.</li>
+        </ul>
+        <pre class="code-block">Intent open = new Intent(ctx, MainActivity.class);
+open.putExtra(EXTRA_PEER_ID, peerId);
+open.putExtra(EXTRA_PEER_USERNAME, username);
+open.setFlags(
+    Intent.FLAG_ACTIVITY_NEW_TASK
+    | Intent.FLAG_ACTIVITY_SINGLE_TOP
+    | Intent.FLAG_ACTIVITY_CLEAR_TOP
+);</pre>
+      </div>
+    </section>
+
+    <!-- ==================== ITEM 4: MERGE FILE MANAGER + GALLERY ==================== -->
+    <section class="section-card" id="merge-sketch">
+      <div class="section-top">
+        <div>
+          <span class="tag">Item 2 · Merged App Sketch-Up</span>
+          <h2>One App For Files And Media</h2>
+        </div>
+        <div class="icon-row">
+          <img class="icon-preview" src="../icons/icon_files.png" alt="Kept File Manager Icon" />
+          <span style="font-family:var(--font-mono);font-size:0.78rem;font-weight:900;">KEPT ICON</span>
+        </div>
+      </div>
+
+      <div class="sketch-grid">
+        <!-- LEFT: INTERACTIVE MERGED SKETCH -->
+        <div class="phone-wrap">
+          <div class="phone-frame">
+            <div class="phone-screen" id="mergeScreen">
+              <div class="p-status">
+                <span>09:59</span>
+                <span id="mStatusMode">FILES · API 34</span>
+              </div>
+
+              <div class="p-toast" id="mToast"></div>
+
+              <div class="p-appbar">
+                <div>
+                  <div class="p-title">FILES</div>
+                  <div class="p-sub" id="mSub">INTERNAL STORAGE</div>
+                </div>
+                <span class="p-badge" id="mBadge">B/W</span>
+              </div>
+
+              <div class="p-modebar">
+                <button type="button" class="p-mode-btn active" id="modeFilesBtn">FILES</button>
+                <button type="button" class="p-mode-btn" id="modeMediaBtn">MEDIA</button>
+              </div>
+
+              <div class="p-navbar">
+                <button type="button" class="p-nav-btn" id="mNavLeft">UP</button>
+                <span class="p-nav-label" id="mNavLabel">/storage/emulated/0</span>
+                <button type="button" class="p-nav-btn right" id="mNavRight">ICON</button>
+              </div>
+
+              <div class="p-body" id="mBody"></div>
+
+              <!-- FULLSCREEN PREVIEW OVERLAY -->
+              <div class="p-viewer" id="mViewer">
+                <div class="p-navbar">
+                  <button type="button" class="p-nav-btn" id="vBackBtn">BACK</button>
+                  <span class="p-nav-label" id="vTitle">PHOTO.JPG</span>
+                  <button type="button" class="p-nav-btn right" id="vToneBtn">COLOR</button>
+                </div>
+                <div class="p-canvas">
+                  <div class="p-canvas-box" id="vCanvas">PREVIEW CANVAS</div>
+                </div>
+                <div class="p-meta" id="vMeta">Camera · 4032x3024 · 2.4 MB</div>
+              </div>
+
+              <!-- FABS -->
+              <div class="p-fab-stack" id="mFabStack">
+                <button type="button" class="p-fab" id="mDollarBtn">$</button>
+                <button type="button" class="p-fab fill" id="mPlusBtn">+</button>
+              </div>
+
+              <!-- MODAL SHEET -->
+              <div class="p-modal-bg" id="mModalBg">
+                <div class="p-sheet" id="mSheet"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: ASD-STE100 EXPLANATION -->
+        <div style="display:flex;flex-direction:column;gap:18px;min-width:0;">
+          <div class="sub-box">
+            <h3>Why Merge Both Apps</h3>
+            <ul>
+              <li>Both apps already use the same brutalist black-and-white theme.</li>
+              <li>Both apps already request storage and media access.</li>
+              <li>Now you can tap an image or video in a folder and view it immediately.</li>
+              <li>Now you can tap <code>SHOW IN FOLDER</code> inside the media viewer and jump to that exact file.</li>
+              <li>You keep one app icon on the home screen. You keep the square File Manager icon (<code>icons/icon_files.png</code>).</li>
+            </ul>
+          </div>
+
+          <div class="sub-box">
+            <h3>Assumptions</h3>
+            <ul>
+              <li>Keep the existing folder <code>alienwave_file_manager</code> and package <code>com.alienwave.file_manager</code> so installed updates work cleanly.</li>
+              <li>Archive or retire <code>alienwave_gallery</code> only after the merged app passes all tests.</li>
+              <li>Keep all existing rules: zero external runtime dependencies, flat <code>$</code> button, no lines between config rows.</li>
+              <li>Use the existing <code>MediaIndexHelper</code> and <code>ThumbLoader</code> classes for fast background loading of large folders.</li>
+            </ul>
+          </div>
+
+          <div class="sub-box">
+            <h3>How The New Sketch Works (Try It On The Left)</h3>
+            <ol>
+              <li><strong>Top Mode Switch:</strong> Tap <code>FILES</code> to browse folders. Tap <code>MEDIA</code> to browse indexed photos and videos.</li>
+              <li><strong>View Switch:</strong> In <code>FILES</code>, toggle <code>LIST</code> and <code>ICON</code>. In <code>MEDIA</code>, toggle <code>ALBUMS</code>, <code>GRID</code>, and <code>LIST</code>.</li>
+              <li><strong>One Shared Viewer:</strong> Tap any photo or video from either mode. It opens in the same fullscreen preview.</li>
+              <li><strong>Atomic <code>$</code> And <code>+</code> Buttons:</strong>
+                <ul>
+                  <li><code>+</code> (create file or folder) shows only in <code>FILES</code> mode.</li>
+                  <li><code>$</code> hides whenever a popup panel opens.</li>
+                  <li>In Preview mode, <code>$</code> opens <code>SHARE</code>, <code>SET AS</code>, <code>EXIF</code>, <code>SHOW IN FOLDER</code>, and <code>DELETE</code>.</li>
+                  <li>In Browse mode, <code>$</code> opens <code>VIEW</code>, <code>MEDIA</code> filter, <code>SORT</code>, and <code>INVERT</code>.</li>
+                </ul>
+              </li>
+            </ol>
+          </div>
+
+          <div class="sub-box">
+            <h3>Proposed Code Layout</h3>
+            <pre class="code-block">alienwave_file_manager/
+  src/main/java/com/alienwave/file_manager/
+    MainActivity.java       (FILES/MEDIA switch, viewer, atomic $)
+    BrutalistUi.java        (shared rows, grids, album cards)
+    FileOpsHelper.java      (copy, cut, paste, rename, delete)
+    FileShareProvider.java  (content:// sharing for files)
+    MediaIndexHelper.java   (from alienwave_gallery)
+    ThumbLoader.java        (from alienwave_gallery)
+  src/main/res/mipmap-*/ic_launcher.png  (kept icon_files.png)</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== NEXT STEPS CHECKLIST ==================== -->
+    <section class="section-card">
+      <div class="section-top">
+        <div>
+          <span class="tag">Approval Needed</span>
+          <h2>Planned Changes After You Approve</h2>
+        </div>
+      </div>
+      <div class="sub-box">
+        <h3>Checklist</h3>
+        <ol>
+          <li>Fix <code>dollarFab</code> elevation and atomic modal state in <code>alienwave_settings</code>.</li>
+          <li>Fix <code>ChatService</code> foreground handling, <code>START_NOT_STICKY</code>, <code>onStart()</code> restart guard, and crash log in <code>alienwave_chat</code>.</li>
+          <li>Fix notification <code>FLAG_ACTIVITY_NEW_TASK</code>, <code>onNewIntent()</code> state, and clickable in-app banner in <code>alienwave_chat</code>.</li>
+          <li>Merge <code>alienwave_gallery</code> into <code>alienwave_file_manager</code> using the sketch above and keep <code>icon_files.png</code>.</li>
+          <li>Push changes and verify remote GitHub Actions builds and Pages manifest.</li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const state = {
+        mode: "FILES",
+        filesView: "LIST",
+        mediaView: "GRID",
+        mediaFilter: "ALL",
+        inverted: false,
+        modalOpen: false,
+        viewerItem: null,
+        folder: "/storage/emulated/0",
+        mono: false
+      };
+
+      const entries = [
+        { name: "DCIM", dir: true, meta: "Folder · 14 items" },
+        { name: "Download", dir: true, meta: "Folder · 118 items" },
+        { name: "IMG_20261218.jpg", dir: false, media: true, kind: "IMG", album: "DCIM", folder: "/storage/emulated/0/DCIM", meta: "4032x3024 · 2.4 MB" },
+        { name: "VID_CLIP.mp4", dir: false, media: true, kind: "VID", album: "DCIM", folder: "/storage/emulated/0/DCIM", meta: "1080p · 0:18 · 11 MB" },
+        { name: "notes.txt", dir: false, media: false, meta: "Text · 4 KB" }
+      ];
+
+      const albums = [
+        { name: "ALL MEDIA", count: 4 },
+        { name: "DCIM", count: 2 },
+        { name: "Screenshots", count: 2 }
+      ];
+
+      const mediaItems = [
+        { name: "IMG_20261218.jpg", kind: "IMG", album: "DCIM", folder: "/storage/emulated/0/DCIM", meta: "4032x3024 · 2.4 MB" },
+        { name: "VID_CLIP.mp4", kind: "VID", album: "DCIM", folder: "/storage/emulated/0/DCIM", meta: "1080p · 0:18 · 11 MB" },
+        { name: "shot_chat.png", kind: "IMG", album: "Screenshots", folder: "/storage/emulated/0/Pictures/Screenshots", meta: "1080x2400 · 190 KB" },
+        { name: "shot_files.png", kind: "IMG", album: "Screenshots", folder: "/storage/emulated/0/Pictures/Screenshots", meta: "1080x2400 · 215 KB" }
+      ];
+
+      const screen = document.getElementById("mergeScreen");
+      const statusMode = document.getElementById("mStatusMode");
+      const sub = document.getElementById("mSub");
+      const badge = document.getElementById("mBadge");
+      const modeFilesBtn = document.getElementById("modeFilesBtn");
+      const modeMediaBtn = document.getElementById("modeMediaBtn");
+      const navLeft = document.getElementById("mNavLeft");
+      const navLabel = document.getElementById("mNavLabel");
+      const navRight = document.getElementById("mNavRight");
+      const body = document.getElementById("mBody");
+      const fabStack = document.getElementById("mFabStack");
+      const dollarBtn = document.getElementById("mDollarBtn");
+      const plusBtn = document.getElementById("mPlusBtn");
+      const viewer = document.getElementById("mViewer");
+      const vBackBtn = document.getElementById("vBackBtn");
+      const vTitle = document.getElementById("vTitle");
+      const vToneBtn = document.getElementById("vToneBtn");
+      const vCanvas = document.getElementById("vCanvas");
+      const vMeta = document.getElementById("vMeta");
+      const modalBg = document.getElementById("mModalBg");
+      const sheet = document.getElementById("mSheet");
+      const toast = document.getElementById("mToast");
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 2200);
+      }
+
+      function syncFabs() {
+        fabStack.classList.toggle("hidden", state.modalOpen);
+        plusBtn.style.display = (state.mode === "FILES" && !state.viewerItem) ? "block" : "none";
+      }
+
+      function openModal() {
+        state.modalOpen = true;
+        modalBg.classList.add("open");
+        syncFabs();
+      }
+
+      function closeModal() {
+        state.modalOpen = false;
+        modalBg.classList.remove("open");
+        syncFabs();
+      }
+
+      function openViewer(item) {
+        state.viewerItem = item;
+        vTitle.textContent = item.name;
+        vMeta.textContent = (item.album || "FILES") + " · " + item.meta;
+        vToneBtn.textContent = state.mono ? "MONO" : "COLOR";
+        vCanvas.textContent = (item.kind === "VID" ? "VIDEO PREVIEW\n" : "IMAGE PREVIEW\n") + item.name + (state.mono ? "\n(MONO)" : "");
+        viewer.classList.add("open");
+        syncFabs();
+      }
+
+      function closeViewer() {
+        state.viewerItem = null;
+        viewer.classList.remove("open");
+        syncFabs();
+      }
+
+      function render() {
+        screen.classList.toggle("inverted", state.inverted);
+        badge.textContent = state.inverted ? "INV" : "B/W";
+        statusMode.textContent = state.mode + " · API 34";
+        modeFilesBtn.classList.toggle("active", state.mode === "FILES");
+        modeMediaBtn.classList.toggle("active", state.mode === "MEDIA");
+        body.innerHTML = "";
+
+        if (state.mode === "FILES") {
+          sub.textContent = "INTERNAL STORAGE";
+          navLeft.textContent = "UP";
+          navLabel.textContent = state.folder;
+          navRight.textContent = state.filesView === "LIST" ? "ICON" : "LIST";
+
+          if (state.filesView === "ICON") {
+            const grid = document.createElement("div");
+            grid.className = "p-grid";
+            entries.forEach(function (e) {
+              const t = document.createElement("div");
+              t.className = "p-tile";
+              t.innerHTML = "<span>" + (e.dir ? "[DIR]" : (e.media ? "[" + e.kind + "]" : "[TXT]")) + "</span><span>" + e.name + "</span>";
+              t.onclick = function () {
+                if (e.dir) {
+                  state.folder = "/storage/emulated/0/" + e.name;
+                  render();
+                } else if (e.media) {
+                  openViewer(e);
+                } else {
+                  showToast("Open " + e.name);
+                }
+              };
+              grid.appendChild(t);
+            });
+            body.appendChild(grid);
+          } else {
+            entries.forEach(function (e) {
+              const r = document.createElement("div");
+              r.className = "p-row";
+              r.innerHTML = "<span>" + (e.dir ? "[D] " : "[F] ") + e.name + "</span><span>" + (e.media ? "VIEW" : "OPEN") + "</span>";
+              r.onclick = function () {
+                if (e.dir) {
+                  state.folder = "/storage/emulated/0/" + e.name;
+                  render();
+                } else if (e.media) {
+                  openViewer(e);
+                } else {
+                  showToast("Open " + e.name);
+                }
+              };
+              body.appendChild(r);
+            });
+          }
+        } else {
+          sub.textContent = "MEDIASTORE · " + state.mediaFilter;
+          navLeft.textContent = state.mediaView === "ALBUMS" ? "MEDIA" : "ALBUMS";
+          navLabel.textContent = state.mediaView === "ALBUMS" ? "ALBUM BUCKETS" : "ALL MEDIA";
+          navRight.textContent = state.mediaView === "LIST" ? "GRID" : "LIST";
+
+          if (state.mediaView === "ALBUMS") {
+            const grid = document.createElement("div");
+            grid.className = "p-grid two";
+            albums.forEach(function (a) {
+              const t = document.createElement("div");
+              t.className = "p-tile";
+              t.innerHTML = "<span>" + a.name + "</span><span>" + a.count + " ITEMS</span>";
+              t.onclick = function () {
+                state.mediaView = "GRID";
+                render();
+              };
+              grid.appendChild(t);
+            });
+            body.appendChild(grid);
+          } else {
+            const filtered = mediaItems.filter(function (m) {
+              return state.mediaFilter === "ALL" || m.kind === state.mediaFilter;
+            });
+            if (state.mediaView === "LIST") {
+              filtered.forEach(function (m) {
+                const r = document.createElement("div");
+                r.className = "p-row";
+                r.innerHTML = "<span>[" + m.kind + "] " + m.name + "</span><span>VIEW</span>";
+                r.onclick = function () { openViewer(m); };
+                body.appendChild(r);
+              });
+            } else {
+              const grid = document.createElement("div");
+              grid.className = "p-grid";
+              filtered.forEach(function (m) {
+                const t = document.createElement("div");
+                t.className = "p-tile";
+                t.innerHTML = "<span>" + m.kind + "</span><span>" + m.name + "</span>";
+                t.onclick = function () { openViewer(m); };
+                grid.appendChild(t);
+              });
+              body.appendChild(grid);
+            }
+          }
+        }
+        syncFabs();
+      }
+
+      function openConfig() {
+        sheet.innerHTML = "";
+        const head = document.createElement("div");
+        head.className = "p-sheet-head";
+        head.innerHTML = "<span>" + (state.viewerItem ? "$ ACTIONS" : "$ CONFIG") + "</span>";
+        const close = document.createElement("button");
+        close.className = "p-btn";
+        close.textContent = "X";
+        close.onclick = closeModal;
+        head.appendChild(close);
+        sheet.appendChild(head);
+
+        if (state.viewerItem) {
+          const item = state.viewerItem;
+          const actions = [
+            { label: "SHARE", fn: function () { showToast("Share " + item.name); } },
+            { label: "SET AS", fn: function () { showToast("Set As " + item.name); } },
+            { label: "EXIF / INFO", fn: function () { showToast(item.meta); } },
+            { label: "SHOW IN FOLDER", fill: true, fn: function () {
+              state.folder = item.folder || "/storage/emulated/0";
+              state.mode = "FILES";
+              closeViewer();
+              render();
+              showToast("Jumped to " + state.folder);
+            }},
+            { label: "DELETE", fn: function () { showToast("Delete prompt for " + item.name); } }
+          ];
+          actions.forEach(function (a) {
+            const b = document.createElement("button");
+            b.className = "p-btn" + (a.fill ? " fill" : "");
+            b.textContent = a.label;
+            b.onclick = function () {
+              closeModal();
+              a.fn();
+            };
+            sheet.appendChild(b);
+          });
+        } else {
+          const invRow = document.createElement("div");
+          invRow.className = "p-cfg-row";
+          invRow.innerHTML = "<span>INVERT</span>";
+          const invBtn = document.createElement("button");
+          invBtn.className = "p-btn" + (state.inverted ? " fill" : "");
+          invBtn.textContent = state.inverted ? "B/W" : "W/B";
+          invBtn.onclick = function () {
+            state.inverted = !state.inverted;
+            render();
+            openConfig();
+          };
+          invRow.appendChild(invBtn);
+          sheet.appendChild(invRow);
+
+          const filtRow = document.createElement("div");
+          filtRow.className = "p-cfg-row";
+          filtRow.innerHTML = "<span>MEDIA</span>";
+          const grp = document.createElement("div");
+          grp.style.display = "flex";
+          grp.style.gap = "4px";
+          ["ALL", "IMG", "VID"].forEach(function (f) {
+            const fb = document.createElement("button");
+            fb.className = "p-btn" + (state.mediaFilter === f ? " fill" : "");
+            fb.textContent = f;
+            fb.onclick = function () {
+              state.mediaFilter = f;
+              state.mode = "MEDIA";
+              render();
+              openConfig();
+            };
+            grp.appendChild(fb);
+          });
+          filtRow.appendChild(grp);
+          sheet.appendChild(filtRow);
+        }
+        openModal();
+      }
+
+      modeFilesBtn.onclick = function () { state.mode = "FILES"; closeViewer(); render(); };
+      modeMediaBtn.onclick = function () { state.mode = "MEDIA"; closeViewer(); render(); };
+      navLeft.onclick = function () {
+        if (state.mode === "FILES") {
+          state.folder = "/storage/emulated/0";
+        } else {
+          state.mediaView = state.mediaView === "ALBUMS" ? "GRID" : "ALBUMS";
+        }
+        render();
+      };
+      navRight.onclick = function () {
+        if (state.mode === "FILES") {
+          state.filesView = state.filesView === "LIST" ? "ICON" : "LIST";
+        } else {
+          state.mediaView = state.mediaView === "LIST" ? "GRID" : "LIST";
+        }
+        render();
+      };
+      dollarBtn.onclick = openConfig;
+      plusBtn.onclick = function () { showToast("New file or folder dialog"); };
+      vBackBtn.onclick = closeViewer;
+      vToneBtn.onclick = function () {
+        state.mono = !state.mono;
+        if (state.viewerItem) openViewer(state.viewerItem);
+      };
+      modalBg.onclick = function (e) {
+        if (e.target === modalBg) closeModal();
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -88,9 +88,22 @@ public class MainActivity extends Activity implements ChatService.EventListener 
     private FrameLayout modalBackdrop;
     private LinearLayout modalSheet;
 
+    private TextView inAppBanner;
+    private String bannerPeerId;
+    private String bannerPeerName;
+    private final Runnable hideBannerTask = new Runnable() {
+        @Override
+        public void run() {
+            if (inAppBanner != null) {
+                inAppBanner.setVisibility(View.GONE);
+            }
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashLogger.install(this);
         prefs = getSharedPreferences(ChatService.PREFS, MODE_PRIVATE);
         store = new ChatStore(this);
         NotificationHelper.ensureChannels(this);
@@ -107,6 +120,7 @@ public class MainActivity extends Activity implements ChatService.EventListener 
         super.onNewIntent(intent);
         setIntent(intent);
         handleOpenPeerIntent(intent);
+        ChatService.setUiState(true, activePeer != null ? activePeer.userId : null, this);
         reloadFromStoreAndSync();
     }
 
@@ -115,7 +129,7 @@ public class MainActivity extends Activity implements ChatService.EventListener 
         super.onStart();
         ChatService.setUiState(true, activePeer != null ? activePeer.userId : null, this);
         if (hasCredentials()) {
-            ChatService.startOrRestart(this);
+            ChatService.startIfNeeded(this);
             syncRemoteState();
         }
     }
@@ -123,12 +137,14 @@ public class MainActivity extends Activity implements ChatService.EventListener 
     @Override
     protected void onStop() {
         super.onStop();
+        mainHandler.removeCallbacks(hideBannerTask);
         ChatService.setUiState(false, null, null);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        mainHandler.removeCallbacksAndMessages(null);
         ioExec.shutdownNow();
     }
 
@@ -145,23 +161,48 @@ public class MainActivity extends Activity implements ChatService.EventListener 
         super.onBackPressed();
     }
 
+    private boolean isUiAlive() {
+        return !isFinishing() && !isDestroyed();
+    }
+
     @Override
     public void onConnectionStateChanged(boolean online, String label) {
+        if (!isUiAlive()) {
+            return;
+        }
         connLabel = label;
         updateHeaderChrome();
     }
 
     @Override
     public void onIncomingMessage(ChatModel.ChatMsg msg, String fromUsername) {
+        if (!isUiAlive()) {
+            return;
+        }
         reloadFromStoreOnly();
-        if (activePeer != null && !activePeer.userId.equals(msg.peerId)) {
-            toast("@" + fromUsername + ": " + msg.text);
+        if (activePeer == null || !activePeer.userId.equals(msg.peerId)) {
+            showClickableBanner(msg.peerId, fromUsername, msg.text);
         }
     }
 
     @Override
     public void onLinkEvent() {
+        if (!isUiAlive()) {
+            return;
+        }
         syncRemoteState();
+    }
+
+    private void showClickableBanner(String peerId, String fromUsername, String text) {
+        if (inAppBanner == null) {
+            return;
+        }
+        bannerPeerId = peerId;
+        bannerPeerName = (fromUsername == null || fromUsername.isEmpty()) ? peerId : fromUsername;
+        inAppBanner.setText("@" + bannerPeerName + ": " + text + "  [OPEN]");
+        inAppBanner.setVisibility(View.VISIBLE);
+        mainHandler.removeCallbacks(hideBannerTask);
+        mainHandler.postDelayed(hideBannerTask, 4500);
     }
 
     private void loadPrefs() {
@@ -183,12 +224,17 @@ public class MainActivity extends Activity implements ChatService.EventListener 
             return;
         }
         String peerId = intent.getStringExtra(NotificationHelper.EXTRA_PEER_ID);
+        String peerName = intent.getStringExtra(NotificationHelper.EXTRA_PEER_USERNAME);
         if (peerId != null && !peerId.isEmpty()) {
             ChatModel.Peer found = store.findPeer(peerId);
-            if (found != null) {
-                activePeer = found;
-                store.clearUnread(found.userId);
+            if (found == null) {
+                String safeName = (peerName == null || peerName.isEmpty()) ? peerId : peerName;
+                store.upsertPeer(peerId, safeName, true);
+                found = new ChatModel.Peer(peerId, safeName, true, 0, "", 0L);
             }
+            activePeer = found;
+            store.clearUnread(found.userId);
+            intent.removeExtra(NotificationHelper.EXTRA_PEER_ID);
         }
     }
 
@@ -390,6 +436,35 @@ public class MainActivity extends Activity implements ChatService.EventListener 
         modalBackdrop.addView(modalSheet);
         rootFrame.addView(modalBackdrop);
 
+        inAppBanner = BrutalistUi.monoText(this, "", 11.5f, true, Color.WHITE);
+        inAppBanner.setPadding(BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 10),
+                BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 10));
+        inAppBanner.setSingleLine(true);
+        inAppBanner.setEllipsize(TextUtils.TruncateAt.END);
+        inAppBanner.setVisibility(View.GONE);
+        FrameLayout.LayoutParams bnLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        bnLp.gravity = Gravity.TOP;
+        bnLp.leftMargin = BrutalistUi.dp(this, 8);
+        bnLp.rightMargin = BrutalistUi.dp(this, 8);
+        bnLp.topMargin = BrutalistUi.dp(this, 8);
+        inAppBanner.setLayoutParams(bnLp);
+        inAppBanner.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                inAppBanner.setVisibility(View.GONE);
+                mainHandler.removeCallbacks(hideBannerTask);
+                if (bannerPeerId != null && !bannerPeerId.isEmpty()) {
+                    ChatModel.Peer found = store.findPeer(bannerPeerId);
+                    if (found == null) {
+                        found = new ChatModel.Peer(bannerPeerId, bannerPeerName, true, 0, "", 0L);
+                    }
+                    openThread(found);
+                }
+            }
+        });
+        rootFrame.addView(inAppBanner);
+
         setContentView(rootFrame);
     }
 
@@ -427,6 +502,11 @@ public class MainActivity extends Activity implements ChatService.EventListener 
 
         dollarFab.setTextColor(p.fg);
         dollarFab.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 3)));
+
+        if (inAppBanner != null) {
+            inAppBanner.setTextColor(p.invFg);
+            inAppBanner.setBackground(BrutalistUi.box(p.invBg, p.fg, BrutalistUi.dp(this, 3)));
+        }
 
         updateHeaderChrome();
         renderBody();
@@ -652,6 +732,9 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                     mainHandler.post(new Runnable() {
                         @Override
                         public void run() {
+                            if (!isUiAlive()) {
+                                return;
+                            }
                             connLabel = "ERR";
                             updateHeaderChrome();
                         }
@@ -689,6 +772,9 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                             mainHandler.post(new Runnable() {
                                 @Override
                                 public void run() {
+                                    if (!isUiAlive()) {
+                                        return;
+                                    }
                                     reloadFromStoreOnly();
                                 }
                             });
@@ -724,6 +810,9 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                     mainHandler.post(new Runnable() {
                         @Override
                         public void run() {
+                            if (!isUiAlive()) {
+                                return;
+                            }
                             reloadFromStoreOnly();
                         }
                     });
@@ -731,6 +820,9 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                     mainHandler.post(new Runnable() {
                         @Override
                         public void run() {
+                            if (!isUiAlive()) {
+                                return;
+                            }
                             toast("Send failed: " + e.getMessage());
                         }
                     });
@@ -750,6 +842,9 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                     mainHandler.post(new Runnable() {
                         @Override
                         public void run() {
+                            if (!isUiAlive()) {
+                                return;
+                            }
                             toast(accept ? ("Linked @" + req.fromUsername) : "Denied request");
                             syncRemoteState();
                         }
@@ -758,6 +853,9 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                     mainHandler.post(new Runnable() {
                         @Override
                         public void run() {
+                            if (!isUiAlive()) {
+                                return;
+                            }
                             toast("Link failed: " + e.getMessage());
                         }
                     });
@@ -818,6 +916,9 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                             mainHandler.post(new Runnable() {
                                 @Override
                                 public void run() {
+                                    if (!isUiAlive()) {
+                                        return;
+                                    }
                                     toast("Link " + status + " for @" + target);
                                     syncRemoteState();
                                 }
@@ -826,6 +927,9 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                             mainHandler.post(new Runnable() {
                                 @Override
                                 public void run() {
+                                    if (!isUiAlive()) {
+                                        return;
+                                    }
                                     toast("Link error: " + e.getMessage());
                                 }
                             });
@@ -864,7 +968,7 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                     connMode = m;
                     prefs.edit().putString(ChatService.KEY_CONN_MODE, connMode).apply();
                     if (hasCredentials()) {
-                        ChatService.startOrRestart(MainActivity.this);
+                        ChatService.reconnect(MainActivity.this);
                     }
                     openConfigSheet();
                 }
@@ -935,6 +1039,64 @@ public class MainActivity extends Activity implements ChatService.EventListener 
         acctRow.addView(acctBtns);
         modalSheet.addView(acctRow);
 
+        LinearLayout crashRow = makeConfigRow("DIAG", p);
+        Button crashBtn = BrutalistUi.actionButton(this, "LAST CRASH", false, p);
+        crashBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openCrashSheet();
+            }
+        });
+        crashRow.addView(crashBtn);
+        modalSheet.addView(crashRow);
+
+        showModal();
+    }
+
+    private void openCrashSheet() {
+        modalSheet.removeAllViews();
+        BrutalistUi.Palette p = new BrutalistUi.Palette(inverted);
+        modalSheet.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 3)));
+        modalSheet.addView(makeSheetHeader("LAST CRASH LOG", p));
+        modalSheet.addView(makeSheetDivider(p));
+
+        ScrollView sv = new ScrollView(this);
+        sv.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, BrutalistUi.dp(this, 240)));
+        TextView logTv = BrutalistUi.monoText(this, CrashLogger.readLast(this), 10f, false, p.fg);
+        sv.addView(logTv);
+        modalSheet.addView(sv);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rLp.topMargin = BrutalistUi.dp(this, 10);
+        row.setLayoutParams(rLp);
+
+        Button clearBtn = BrutalistUi.actionButton(this, "CLEAR", false, p);
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        cLp.rightMargin = BrutalistUi.dp(this, 6);
+        clearBtn.setLayoutParams(cLp);
+        clearBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                CrashLogger.clear(MainActivity.this);
+                openCrashSheet();
+            }
+        });
+
+        Button closeBtn = BrutalistUi.actionButton(this, "CLOSE", true, p);
+        closeBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideModal();
+            }
+        });
+        row.addView(clearBtn);
+        row.addView(closeBtn);
+        modalSheet.addView(row);
         showModal();
     }
 
@@ -993,6 +1155,9 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                             mainHandler.post(new Runnable() {
                                 @Override
                                 public void run() {
+                                    if (!isUiAlive()) {
+                                        return;
+                                    }
                                     applyAccountAndStart(url, res.userId, res.username, res.apiKey);
                                     hideModal();
                                     toast("Registered @" + res.username);
@@ -1002,6 +1167,9 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                             mainHandler.post(new Runnable() {
                                 @Override
                                 public void run() {
+                                    if (!isUiAlive()) {
+                                        return;
+                                    }
                                     toast("Register failed: " + e.getMessage());
                                 }
                             });
@@ -1105,7 +1273,7 @@ public class MainActivity extends Activity implements ChatService.EventListener 
         }
         updateHeaderChrome();
         reloadFromStoreOnly();
-        ChatService.startOrRestart(this);
+        ChatService.reconnect(this);
         syncRemoteState();
     }
 
