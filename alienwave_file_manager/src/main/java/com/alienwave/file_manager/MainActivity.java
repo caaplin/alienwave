@@ -10,8 +10,6 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
-import android.graphics.ColorMatrix;
-import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Typeface;
 import android.media.ExifInterface;
 import android.media.MediaPlayer;
@@ -33,12 +31,12 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -130,13 +128,12 @@ public class MainActivity extends Activity {
     private boolean safMode = false;
 
     private String appMode = APP_MODE_FILES;
-    private String mediaViewMode = MVIEW_GRID;
+    private String mediaViewMode = MVIEW_LIST;
     private int mediaFilter = MediaIndexHelper.FILTER_ALL;
     private int mediaSortMode = MediaIndexHelper.SORT_NEWEST;
     private String activeAlbum = "ALL MEDIA";
     private boolean mediaLoadedOnce = false;
     private boolean mediaDirty = true;
-    private boolean monoViewer = false;
     private final AtomicInteger mediaGeneration = new AtomicInteger(0);
     private ThumbLoader thumbLoader;
     private int mediaTileSizePx;
@@ -148,18 +145,14 @@ public class MainActivity extends Activity {
 
     private FrameLayout rootFrame;
     private LinearLayout mainColumn;
-    private LinearLayout appBar;
-    private TextView appTitleView;
-    private TextView appSubView;
-    private TextView passiveTagView;
-    private LinearLayout modeBar;
-    private Button modeFilesBtn;
-    private Button modeMediaBtn;
+    private LinearLayout filterBar;
+    private View filterDivider;
+    private EditText searchInput;
+    private Button filterCloseBtn;
+    private View pathDivider;
     private LinearLayout pathBar;
     private Button upBtn;
     private TextView pathTextView;
-    private Button viewToggleBtn;
-    private EditText searchInput;
 
     private LinearLayout headerBannerGroup;
     private FrameLayout contentFrame;
@@ -174,15 +167,10 @@ public class MainActivity extends Activity {
     private MediaAdapter mediaAdapter;
     private AlbumAdapter albumAdapter;
 
-    private LinearLayout viewerOverlay;
-    private LinearLayout viewerTopBar;
+    private FrameLayout viewerOverlay;
     private Button viewerCloseBtn;
-    private TextView viewerTitleView;
-    private Button viewerToneBtn;
-    private FrameLayout viewerCanvas;
-    private ImageView viewerImageView;
+    private ZoomImageView viewerImageView;
     private VideoView viewerVideoView;
-    private TextView viewerMetaView;
 
     private LinearLayout fabStack;
     private Button dollarFab;
@@ -293,7 +281,7 @@ public class MainActivity extends Activity {
                 @Override
                 public void onClick(View v) {
                     activeAlbum = bucket.name;
-                    mediaViewMode = MVIEW_GRID;
+                    mediaViewMode = MVIEW_LIST;
                     prefs.edit().putString(KEY_MEDIA_VIEW, mediaViewMode).apply();
                     clearSearchQuietly();
                     applyMediaFilterAsync();
@@ -420,11 +408,11 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         thumbLoader = new ThumbLoader();
         inverted = prefs.getBoolean(KEY_INVERTED, false);
-        viewMode = prefs.getString(KEY_VIEW_MODE, VIEW_ICON);
+        viewMode = prefs.getString(KEY_VIEW_MODE, VIEW_LIST);
         showHidden = prefs.getBoolean(KEY_SHOW_HIDDEN, false);
         sortMode = prefs.getInt(KEY_SORT_BY, FileOpsHelper.SORT_NAME);
         appMode = prefs.getString(KEY_APP_MODE, APP_MODE_FILES);
-        mediaViewMode = prefs.getString(KEY_MEDIA_VIEW, MVIEW_GRID);
+        mediaViewMode = prefs.getString(KEY_MEDIA_VIEW, MVIEW_LIST);
         mediaFilter = prefs.getInt(KEY_MEDIA_FILTER, MediaIndexHelper.FILTER_ALL);
         mediaSortMode = prefs.getInt(KEY_MEDIA_SORT, MediaIndexHelper.SORT_NEWEST);
 
@@ -477,6 +465,10 @@ public class MainActivity extends Activity {
         }
         if (viewerOverlay.getVisibility() == View.VISIBLE) {
             closeViewer();
+            return;
+        }
+        if (filterBar.getVisibility() == View.VISIBLE) {
+            closeFilterBar();
             return;
         }
         if (APP_MODE_MEDIA.equals(appMode)) {
@@ -556,150 +548,6 @@ public class MainActivity extends Activity {
         mainColumn.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        appBar = new LinearLayout(this);
-        appBar.setOrientation(LinearLayout.HORIZONTAL);
-        appBar.setGravity(Gravity.CENTER_VERTICAL);
-        appBar.setPadding(BrutalistUi.dp(this, 14), BrutalistUi.dp(this, 11),
-                BrutalistUi.dp(this, 14), BrutalistUi.dp(this, 11));
-
-        LinearLayout titleCol = new LinearLayout(this);
-        titleCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        titleLp.rightMargin = BrutalistUi.dp(this, 8);
-        titleCol.setLayoutParams(titleLp);
-
-        appTitleView = new TextView(this);
-        appTitleView.setText("FILES");
-        appTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        appTitleView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-
-        appSubView = new TextView(this);
-        appSubView.setText("0 ITEMS");
-        appSubView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        appSubView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        appSubView.setSingleLine(true);
-        appSubView.setEllipsize(TextUtils.TruncateAt.END);
-
-        titleCol.addView(appTitleView);
-        titleCol.addView(appSubView);
-        appBar.addView(titleCol);
-
-        passiveTagView = new TextView(this);
-        passiveTagView.setText("API " + Build.VERSION.SDK_INT);
-        passiveTagView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        passiveTagView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        passiveTagView.setPadding(BrutalistUi.dp(this, 7), BrutalistUi.dp(this, 3),
-                BrutalistUi.dp(this, 7), BrutalistUi.dp(this, 3));
-        appBar.addView(passiveTagView);
-        mainColumn.addView(appBar);
-
-        modeBar = new LinearLayout(this);
-        modeBar.setOrientation(LinearLayout.HORIZONTAL);
-        modeFilesBtn = new Button(this);
-        modeFilesBtn.setText("FILES");
-        modeFilesBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        modeFilesBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        modeFilesBtn.setStateListAnimator(null);
-        modeFilesBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        modeFilesBtn.setPadding(0, BrutalistUi.dp(this, 8), 0, BrutalistUi.dp(this, 8));
-        modeFilesBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                switchAppMode(APP_MODE_FILES);
-            }
-        });
-        modeMediaBtn = new Button(this);
-        modeMediaBtn.setText("MEDIA");
-        modeMediaBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        modeMediaBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        modeMediaBtn.setStateListAnimator(null);
-        modeMediaBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        modeMediaBtn.setPadding(0, BrutalistUi.dp(this, 8), 0, BrutalistUi.dp(this, 8));
-        modeMediaBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                switchAppMode(APP_MODE_MEDIA);
-            }
-        });
-        modeBar.addView(modeFilesBtn);
-        modeBar.addView(modeMediaBtn);
-        mainColumn.addView(modeBar);
-
-        pathBar = new LinearLayout(this);
-        pathBar.setOrientation(LinearLayout.HORIZONTAL);
-        pathBar.setGravity(Gravity.CENTER_VERTICAL);
-
-        upBtn = new Button(this);
-        upBtn.setText("UP");
-        upBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        upBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        upBtn.setPadding(BrutalistUi.dp(this, 11), BrutalistUi.dp(this, 8),
-                BrutalistUi.dp(this, 11), BrutalistUi.dp(this, 8));
-        upBtn.setMinWidth(BrutalistUi.dp(this, 48));
-        upBtn.setMinimumWidth(BrutalistUi.dp(this, 48));
-        upBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                navigateUp();
-            }
-        });
-        pathBar.addView(upBtn);
-
-        pathTextView = new TextView(this);
-        pathTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        pathTextView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        pathTextView.setSingleLine(true);
-        pathTextView.setEllipsize(TextUtils.TruncateAt.START);
-        pathTextView.setPadding(BrutalistUi.dp(this, 10), 0, BrutalistUi.dp(this, 10), 0);
-        pathTextView.setLayoutParams(new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        pathBar.addView(pathTextView);
-
-        viewToggleBtn = new Button(this);
-        viewToggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        viewToggleBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        viewToggleBtn.setPadding(BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 8),
-                BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 8));
-        viewToggleBtn.setMinWidth(BrutalistUi.dp(this, 56));
-        viewToggleBtn.setMinimumWidth(BrutalistUi.dp(this, 56));
-        viewToggleBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                toggleViewMode();
-            }
-        });
-        pathBar.addView(viewToggleBtn);
-        mainColumn.addView(pathBar);
-
-        searchInput = new EditText(this);
-        searchInput.setHint("FILTER CURRENT FOLDER");
-        searchInput.setSingleLine(true);
-        searchInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        searchInput.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        searchInput.setPadding(BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 9),
-                BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 9));
-        searchInput.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (suppressSearchEvents) {
-                    return;
-                }
-                searchQuery = s != null ? s.toString() : "";
-                mainHandler.removeCallbacks(debouncedFilterTask);
-                mainHandler.postDelayed(debouncedFilterTask, 120);
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-            }
-        });
-        mainColumn.addView(searchInput);
-
         headerBannerGroup = new LinearLayout(this);
         headerBannerGroup.setOrientation(LinearLayout.VERTICAL);
         headerBannerGroup.setPadding(BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 10),
@@ -715,7 +563,7 @@ public class MainActivity extends Activity {
         albumAdapter = new AlbumAdapter();
 
         int pad = BrutalistUi.dp(this, 10);
-        int bottomPad = BrutalistUi.dp(this, 140);
+        int bottomPad = BrutalistUi.dp(this, 128);
         int gap = BrutalistUi.dp(this, 8);
         int mediaGap = BrutalistUi.dp(this, 6);
 
@@ -742,7 +590,7 @@ public class MainActivity extends Activity {
         mediaGridView.setHorizontalSpacing(mediaGap);
         mediaGridView.setVerticalSpacing(mediaGap);
         mediaGridView.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        mediaGridView.setPadding(pad, pad, pad, BrutalistUi.dp(this, 86));
+        mediaGridView.setPadding(pad, pad, pad, BrutalistUi.dp(this, 78));
         mediaGridView.setClipToPadding(false);
         mediaGridView.setAdapter(mediaAdapter);
         mediaGridView.setVisibility(View.GONE);
@@ -753,7 +601,7 @@ public class MainActivity extends Activity {
         albumGridView.setHorizontalSpacing(gap);
         albumGridView.setVerticalSpacing(gap);
         albumGridView.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        albumGridView.setPadding(pad, pad, pad, BrutalistUi.dp(this, 86));
+        albumGridView.setPadding(pad, pad, pad, BrutalistUi.dp(this, 78));
         albumGridView.setClipToPadding(false);
         albumGridView.setAdapter(albumAdapter);
         albumGridView.setVisibility(View.GONE);
@@ -762,7 +610,7 @@ public class MainActivity extends Activity {
         mediaListView = new ListView(this);
         mediaListView.setDivider(null);
         mediaListView.setDividerHeight(gap);
-        mediaListView.setPadding(pad, pad, pad, BrutalistUi.dp(this, 86));
+        mediaListView.setPadding(pad, pad, pad, BrutalistUi.dp(this, 78));
         mediaListView.setClipToPadding(false);
         mediaListView.setAdapter(mediaAdapter);
         mediaListView.setVisibility(View.GONE);
@@ -780,6 +628,109 @@ public class MainActivity extends Activity {
         contentFrame.addView(emptyTextView);
 
         mainColumn.addView(contentFrame);
+
+        filterDivider = new View(this);
+        filterDivider.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, BrutalistUi.dp(this, 2)));
+        filterDivider.setVisibility(View.GONE);
+        mainColumn.addView(filterDivider);
+
+        filterBar = new LinearLayout(this);
+        filterBar.setOrientation(LinearLayout.HORIZONTAL);
+        filterBar.setGravity(Gravity.CENTER_VERTICAL);
+        filterBar.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, BrutalistUi.dp(this, 44)));
+        filterBar.setVisibility(View.GONE);
+
+        searchInput = new EditText(this);
+        searchInput.setHint("FILTER CURRENT FOLDER");
+        searchInput.setSingleLine(true);
+        searchInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        searchInput.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        searchInput.setBackground(null);
+        searchInput.setPadding(BrutalistUi.dp(this, 12), 0, BrutalistUi.dp(this, 10), 0);
+        searchInput.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (suppressSearchEvents) {
+                    return;
+                }
+                searchQuery = s != null ? s.toString() : "";
+                mainHandler.removeCallbacks(debouncedFilterTask);
+                mainHandler.postDelayed(debouncedFilterTask, 120);
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+        filterBar.addView(searchInput);
+
+        filterCloseBtn = new Button(this);
+        filterCloseBtn.setText("X");
+        filterCloseBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        filterCloseBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        filterCloseBtn.setStateListAnimator(null);
+        filterCloseBtn.setPadding(0, 0, 0, 0);
+        filterCloseBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                BrutalistUi.dp(this, 46), LinearLayout.LayoutParams.MATCH_PARENT));
+        filterCloseBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeFilterBar();
+            }
+        });
+        filterBar.addView(filterCloseBtn);
+        mainColumn.addView(filterBar);
+
+        pathDivider = new View(this);
+        pathDivider.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, BrutalistUi.dp(this, 3)));
+        mainColumn.addView(pathDivider);
+
+        pathBar = new LinearLayout(this);
+        pathBar.setOrientation(LinearLayout.HORIZONTAL);
+        pathBar.setGravity(Gravity.CENTER_VERTICAL);
+        pathBar.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, BrutalistUi.dp(this, 48)));
+
+        upBtn = new Button(this);
+        upBtn.setText("UP");
+        upBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        upBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        upBtn.setStateListAnimator(null);
+        upBtn.setAllCaps(true);
+        upBtn.setSingleLine(true);
+        upBtn.setPadding(0, 0, 0, 0);
+        upBtn.setGravity(Gravity.CENTER);
+        upBtn.setLayoutParams(new LinearLayout.LayoutParams(
+                BrutalistUi.dp(this, 72), LinearLayout.LayoutParams.MATCH_PARENT));
+        upBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                navigateUp();
+            }
+        });
+        pathBar.addView(upBtn);
+
+        pathTextView = new TextView(this);
+        pathTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        pathTextView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        pathTextView.setSingleLine(true);
+        pathTextView.setEllipsize(TextUtils.TruncateAt.START);
+        pathTextView.setGravity(Gravity.CENTER_VERTICAL);
+        pathTextView.setPadding(BrutalistUi.dp(this, 10), 0, BrutalistUi.dp(this, 12), 0);
+        pathTextView.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        pathBar.addView(pathTextView);
+        mainColumn.addView(pathBar);
+
         rootFrame.addView(mainColumn);
 
         buildViewerOverlay();
@@ -790,8 +741,8 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams stackLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         stackLp.gravity = Gravity.BOTTOM | Gravity.END;
-        stackLp.rightMargin = BrutalistUi.dp(this, 14);
-        stackLp.bottomMargin = BrutalistUi.dp(this, 14);
+        stackLp.rightMargin = BrutalistUi.dp(this, 12);
+        stackLp.bottomMargin = BrutalistUi.dp(this, 58);
         fabStack.setLayoutParams(stackLp);
 
         dollarFab = new Button(this);
@@ -861,23 +812,19 @@ public class MainActivity extends Activity {
         }
         rootFrame.setBackgroundColor(p.bg);
         mainColumn.setBackgroundColor(p.bg);
-        appBar.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
-        appTitleView.setTextColor(p.fg);
-        appSubView.setTextColor(p.fg);
-        passiveTagView.setTextColor(p.fg);
-        passiveTagView.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
-        passiveTagView.setText(inverted ? "B/W" : "API " + Build.VERSION.SDK_INT);
 
-        pathBar.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
+        filterDivider.setBackgroundColor(p.fg);
+        filterBar.setBackgroundColor(p.bg);
+        searchInput.setTextColor(p.fg);
+        searchInput.setHintTextColor(Color.argb(145, Color.red(p.fg), Color.green(p.fg), Color.blue(p.fg)));
+        filterCloseBtn.setTextColor(p.invFg);
+        filterCloseBtn.setBackgroundColor(p.invBg);
+
+        pathDivider.setBackgroundColor(p.fg);
+        pathBar.setBackgroundColor(p.bg);
         upBtn.setTextColor(p.invFg);
         upBtn.setBackgroundColor(p.invBg);
         pathTextView.setTextColor(p.fg);
-        viewToggleBtn.setTextColor(p.fg);
-        viewToggleBtn.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
-
-        searchInput.setTextColor(p.fg);
-        searchInput.setHintTextColor(Color.argb(145, Color.red(p.fg), Color.green(p.fg), Color.blue(p.fg)));
-        searchInput.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
 
         emptyTextView.setTextColor(p.fg);
         dollarFab.setTextColor(p.fg);
@@ -885,23 +832,9 @@ public class MainActivity extends Activity {
         plusFab.setTextColor(p.invFg);
         plusFab.setBackground(BrutalistUi.box(p.invBg, p.fg, BrutalistUi.dp(this, 3)));
 
-        boolean isMedia = APP_MODE_MEDIA.equals(appMode);
-        modeBar.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
-        modeFilesBtn.setTextColor(isMedia ? p.fg : p.invFg);
-        modeFilesBtn.setBackground(BrutalistUi.box(isMedia ? p.bg : p.invBg, p.fg, BrutalistUi.dp(this, 1)));
-        modeMediaBtn.setTextColor(isMedia ? p.invFg : p.fg);
-        modeMediaBtn.setBackground(BrutalistUi.box(isMedia ? p.invBg : p.bg, p.fg, BrutalistUi.dp(this, 1)));
-
-        viewerOverlay.setBackgroundColor(p.bg);
-        viewerTopBar.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
-        viewerCloseBtn.setTextColor(p.invFg);
-        viewerCloseBtn.setBackgroundColor(p.invBg);
-        viewerTitleView.setTextColor(p.fg);
-        viewerToneBtn.setTextColor(p.fg);
-        viewerToneBtn.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
-        viewerCanvas.setBackgroundColor(p.invBg);
-        viewerMetaView.setTextColor(p.fg);
-        viewerMetaView.setBackground(BrutalistUi.box(p.bg, p.fg, BrutalistUi.dp(this, 2)));
+        viewerOverlay.setBackgroundColor(Color.BLACK);
+        viewerCloseBtn.setTextColor(Color.WHITE);
+        viewerCloseBtn.setBackground(BrutalistUi.box(Color.BLACK, Color.WHITE, BrutalistUi.dp(this, 3)));
 
         fileAdapter.updatePalette(p);
         mediaAdapter.updatePalette(p);
@@ -961,8 +894,15 @@ public class MainActivity extends Activity {
     private void syncFabs() {
         boolean modalOpen = modalBackdrop != null && modalBackdrop.getVisibility() == View.VISIBLE;
         boolean viewing = viewerOverlay != null && viewerOverlay.getVisibility() == View.VISIBLE;
+        boolean filterOpen = filterBar != null && filterBar.getVisibility() == View.VISIBLE;
         boolean isFiles = APP_MODE_FILES.equals(appMode);
         if (fabStack != null) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) fabStack.getLayoutParams();
+            int targetBottom = BrutalistUi.dp(this, viewing ? 14 : (filterOpen ? 104 : 58));
+            if (lp.bottomMargin != targetBottom) {
+                lp.bottomMargin = targetBottom;
+                fabStack.setLayoutParams(lp);
+            }
             fabStack.setVisibility(modalOpen ? View.GONE : View.VISIBLE);
         }
         if (dollarFab != null) {
@@ -970,6 +910,38 @@ public class MainActivity extends Activity {
         }
         if (plusFab != null) {
             plusFab.setVisibility((!modalOpen && !viewing && isFiles) ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void openFilterBar() {
+        filterDivider.setVisibility(View.VISIBLE);
+        filterBar.setVisibility(View.VISIBLE);
+        searchInput.requestFocus();
+        syncFabs();
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    private void closeFilterBar() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+        }
+        boolean hadQuery = !searchQuery.isEmpty();
+        clearSearchQuietly();
+        filterDivider.setVisibility(View.GONE);
+        filterBar.setVisibility(View.GONE);
+        syncFabs();
+        if (hadQuery) {
+            if (APP_MODE_MEDIA.equals(appMode)) {
+                applyMediaFilterAsync();
+            } else if (safMode) {
+                loadSafAsync();
+            } else {
+                applyFilterAndSortAsync();
+            }
         }
     }
 
@@ -1018,21 +990,9 @@ public class MainActivity extends Activity {
         refreshCurrentView(true);
     }
 
-    private void toggleViewMode() {
-        if (APP_MODE_MEDIA.equals(appMode)) {
-            mediaViewMode = MVIEW_LIST.equals(mediaViewMode) ? MVIEW_GRID : MVIEW_LIST;
-            prefs.edit().putString(KEY_MEDIA_VIEW, mediaViewMode).apply();
-            applyMediaFilterAsync();
-            return;
-        }
-        viewMode = VIEW_ICON.equals(viewMode) ? VIEW_LIST : VIEW_ICON;
-        prefs.edit().putString(KEY_VIEW_MODE, viewMode).apply();
-        updateAdapterAndVisibility();
-    }
-
     private void navigateUp() {
         if (APP_MODE_MEDIA.equals(appMode)) {
-            mediaViewMode = MVIEW_ALBUMS.equals(mediaViewMode) ? MVIEW_GRID : MVIEW_ALBUMS;
+            mediaViewMode = MVIEW_ALBUMS.equals(mediaViewMode) ? MVIEW_LIST : MVIEW_ALBUMS;
             prefs.edit().putString(KEY_MEDIA_VIEW, mediaViewMode).apply();
             clearSearchQuietly();
             applyMediaFilterAsync();
@@ -1060,67 +1020,27 @@ public class MainActivity extends Activity {
     }
 
     private void buildViewerOverlay() {
-        viewerOverlay = new LinearLayout(this);
-        viewerOverlay.setOrientation(LinearLayout.VERTICAL);
+        viewerOverlay = new FrameLayout(this);
+        viewerOverlay.setBackgroundColor(Color.BLACK);
         viewerOverlay.setVisibility(View.GONE);
         viewerOverlay.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        viewerTopBar = new LinearLayout(this);
-        viewerTopBar.setOrientation(LinearLayout.HORIZONTAL);
-        viewerTopBar.setGravity(Gravity.CENTER_VERTICAL);
-
-        viewerCloseBtn = new Button(this);
-        viewerCloseBtn.setText("BACK");
-        viewerCloseBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        viewerCloseBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        viewerCloseBtn.setStateListAnimator(null);
-        viewerCloseBtn.setPadding(BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 9),
-                BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 9));
-        viewerCloseBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                closeViewer();
-            }
-        });
-        viewerTopBar.addView(viewerCloseBtn);
-
-        viewerTitleView = new TextView(this);
-        viewerTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        viewerTitleView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        viewerTitleView.setSingleLine(true);
-        viewerTitleView.setEllipsize(TextUtils.TruncateAt.END);
-        viewerTitleView.setPadding(BrutalistUi.dp(this, 10), 0, BrutalistUi.dp(this, 10), 0);
-        viewerTitleView.setLayoutParams(new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        viewerTopBar.addView(viewerTitleView);
-
-        viewerToneBtn = new Button(this);
-        viewerToneBtn.setText("COLOR");
-        viewerToneBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        viewerToneBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        viewerToneBtn.setStateListAnimator(null);
-        viewerToneBtn.setPadding(BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 9),
-                BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 9));
-        viewerToneBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                monoViewer = !monoViewer;
-                applyViewerTone();
-            }
-        });
-        viewerTopBar.addView(viewerToneBtn);
-        viewerOverlay.addView(viewerTopBar);
-
-        viewerCanvas = new FrameLayout(this);
-        viewerCanvas.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        viewerImageView = new ImageView(this);
-        viewerImageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        viewerImageView = new ZoomImageView(this);
         viewerImageView.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        viewerCanvas.addView(viewerImageView);
+        viewerImageView.setOnSwipeListener(new ZoomImageView.OnSwipeListener() {
+            @Override
+            public void onSwipeNext() {
+                navigateViewer(1);
+            }
+
+            @Override
+            public void onSwipePrev() {
+                navigateViewer(-1);
+            }
+        });
+        viewerOverlay.addView(viewerImageView);
 
         viewerVideoView = new VideoView(this);
         FrameLayout.LayoutParams vLp = new FrameLayout.LayoutParams(
@@ -1138,15 +1058,68 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        viewerCanvas.addView(viewerVideoView);
-        viewerOverlay.addView(viewerCanvas);
+        viewerOverlay.addView(viewerVideoView);
 
-        viewerMetaView = new TextView(this);
-        viewerMetaView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-        viewerMetaView.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
-        viewerMetaView.setPadding(BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 10),
-                BrutalistUi.dp(this, 76), BrutalistUi.dp(this, 10));
-        viewerOverlay.addView(viewerMetaView);
+        viewerCloseBtn = new Button(this);
+        viewerCloseBtn.setText("BACK");
+        viewerCloseBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        viewerCloseBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        viewerCloseBtn.setStateListAnimator(null);
+        viewerCloseBtn.setPadding(BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 8),
+                BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 8));
+        FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        backLp.gravity = Gravity.TOP | Gravity.START;
+        backLp.leftMargin = BrutalistUi.dp(this, 10);
+        backLp.topMargin = BrutalistUi.dp(this, 10);
+        viewerCloseBtn.setLayoutParams(backLp);
+        viewerCloseBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeViewer();
+            }
+        });
+        viewerOverlay.addView(viewerCloseBtn);
+    }
+
+    private void navigateViewer(int delta) {
+        if (activeViewerItem == null) {
+            return;
+        }
+        if (activeViewerFile != null) {
+            List<FileOpsHelper.FileEntry> mediaFiles = new ArrayList<>();
+            int idx = -1;
+            String curPath = activeViewerFile.getAbsolutePath();
+            for (FileOpsHelper.FileEntry entry : displayedEntries) {
+                if (!entry.isDirectory && MediaIndexHelper.isMediaFileName(entry.name)) {
+                    if (entry.file.getAbsolutePath().equals(curPath)) {
+                        idx = mediaFiles.size();
+                    }
+                    mediaFiles.add(entry);
+                }
+            }
+            if (mediaFiles.size() <= 1 || idx < 0) {
+                return;
+            }
+            int nextIdx = (idx + delta + mediaFiles.size()) % mediaFiles.size();
+            openFileInViewer(mediaFiles.get(nextIdx).file);
+            return;
+        }
+        if (displayedMedia.size() <= 1) {
+            return;
+        }
+        int idx = -1;
+        for (int i = 0; i < displayedMedia.size(); i++) {
+            if (displayedMedia.get(i).id == activeViewerItem.id) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) {
+            return;
+        }
+        int nextIdx = (idx + delta + displayedMedia.size()) % displayedMedia.size();
+        openViewer(displayedMedia.get(nextIdx), null);
     }
 
     private void openFileInViewer(File file) {
@@ -1163,16 +1136,8 @@ public class MainActivity extends Activity {
     private void openViewer(MediaIndexHelper.MediaItem item, File directFile) {
         activeViewerItem = item;
         activeViewerFile = directFile;
-        viewerTitleView.setText(item.name);
-        String dateStr = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-                .format(new Date(item.dateAddedSec * 1000L));
-        String dims = (item.width > 0 && item.height > 0) ? (item.width + "x" + item.height + " · ") : "";
-        String dur = (item.isVideo && item.durationMs > 0) ? (" · " + MediaIndexHelper.formatDuration(item.durationMs)) : "";
-        viewerMetaView.setText(item.album + " · " + dims + MediaIndexHelper.formatBytes(item.sizeBytes)
-                + " · " + dateStr + dur);
 
         if (item.isVideo) {
-            viewerToneBtn.setVisibility(View.GONE);
             viewerImageView.setVisibility(View.GONE);
             viewerVideoView.setVisibility(View.VISIBLE);
             viewerVideoView.setVideoURI(item.contentUri);
@@ -1192,26 +1157,14 @@ public class MainActivity extends Activity {
                 }
             });
         } else {
-            viewerToneBtn.setVisibility(View.VISIBLE);
             viewerVideoView.stopPlayback();
             viewerVideoView.setVisibility(View.GONE);
             viewerImageView.setVisibility(View.VISIBLE);
-            applyViewerTone();
+            viewerImageView.setImageDrawable(null);
             thumbLoader.loadFullImage(this, item.contentUri, viewerImageView);
         }
         viewerOverlay.setVisibility(View.VISIBLE);
         syncFabs();
-    }
-
-    private void applyViewerTone() {
-        viewerToneBtn.setText(monoViewer ? "MONO" : "COLOR");
-        if (monoViewer) {
-            ColorMatrix cm = new ColorMatrix();
-            cm.setSaturation(0f);
-            viewerImageView.setColorFilter(new ColorMatrixColorFilter(cm));
-        } else {
-            viewerImageView.clearColorFilter();
-        }
     }
 
     private void closeViewer() {
@@ -1235,7 +1188,9 @@ public class MainActivity extends Activity {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(0, 0, 0, BrutalistUi.dp(this, 8));
-        TextView ht = BrutalistUi.monoText(this, "$ ACTIONS", 13f, true, p.fg);
+        TextView ht = BrutalistUi.monoText(this, item.name, 13f, true, p.fg);
+        ht.setSingleLine(true);
+        ht.setEllipsize(TextUtils.TruncateAt.END);
         ht.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         Button xBtn = BrutalistUi.actionButton(this, "X", false, p);
         xBtn.setOnClickListener(new View.OnClickListener() {
@@ -1286,35 +1241,17 @@ public class MainActivity extends Activity {
                         showExifSheet(item);
                     }
                 },
-                "SHOW IN FOLDER",
+                "DELETE",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        File targetDir = directFile != null
-                                ? directFile.getParentFile()
-                                : MediaIndexHelper.resolveParentFolder(getContentResolver(), item, rootDir);
-                        closeViewer();
-                        if (targetDir != null && targetDir.exists()) {
-                            currentDir = targetDir;
+                        if (directFile != null) {
+                            openDeleteConfirmSheet(directFile);
+                        } else {
+                            requestMediaDelete(item);
                         }
-                        switchAppMode(APP_MODE_FILES);
                     }
                 }, p);
-
-        Button delBtn = BrutalistUi.actionButton(this, "DELETE", true, p);
-        delBtn.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        delBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (directFile != null) {
-                    openDeleteConfirmSheet(directFile);
-                } else {
-                    requestMediaDelete(item);
-                }
-            }
-        });
-        modalSheet.addView(delBtn);
         showModal();
     }
 
@@ -1438,6 +1375,7 @@ public class MainActivity extends Activity {
         gridView.setVisibility(View.GONE);
         listView.setVisibility(View.GONE);
         upBtn.setEnabled(true);
+        upBtn.setAlpha(1f);
         if (!hasMediaPermission()) {
             allMedia = Collections.emptyList();
             displayedMedia = Collections.emptyList();
@@ -1451,7 +1389,6 @@ public class MainActivity extends Activity {
             return;
         }
         final int gen = mediaGeneration.incrementAndGet();
-        appSubView.setText("INDEXING MEDIA...");
         final String album = activeAlbum;
         final int filter = mediaFilter;
         final String q = searchQuery;
@@ -1530,9 +1467,7 @@ public class MainActivity extends Activity {
 
     private void showMediaPermissionState() {
         BrutalistUi.Palette p = new BrutalistUi.Palette(inverted);
-        appSubView.setText("MEDIA PERMISSION REQUIRED");
         upBtn.setText("ALBUMS");
-        viewToggleBtn.setText("GRID");
         pathTextView.setText("SCOPED MEDIA ACCESS");
         mediaGridView.setVisibility(View.GONE);
         albumGridView.setVisibility(View.GONE);
@@ -1567,14 +1502,9 @@ public class MainActivity extends Activity {
         gridView.setVisibility(View.GONE);
         listView.setVisibility(View.GONE);
         upBtn.setText(MVIEW_ALBUMS.equals(mediaViewMode) ? "MEDIA" : "ALBUMS");
-        viewToggleBtn.setText(MVIEW_LIST.equals(mediaViewMode) ? "GRID" : "LIST");
         pathTextView.setText(MVIEW_ALBUMS.equals(mediaViewMode) ? "ALBUM BUCKETS" : activeAlbum);
 
-        String fLabel = mediaFilter == MediaIndexHelper.FILTER_IMG ? "IMG"
-                : (mediaFilter == MediaIndexHelper.FILTER_VID ? "VID" : "ALL");
-
         if (MVIEW_ALBUMS.equals(mediaViewMode)) {
-            appSubView.setText(displayedAlbums.size() + " ALBUMS · " + fLabel);
             mediaGridView.setVisibility(View.GONE);
             mediaListView.setVisibility(View.GONE);
             albumAdapter.notifyDataSetChanged();
@@ -1590,7 +1520,6 @@ public class MainActivity extends Activity {
         }
 
         int count = displayedMedia.size();
-        appSubView.setText(count + (count == 1 ? " ITEM" : " ITEMS") + " · " + mediaViewMode + " · " + fLabel);
         albumGridView.setVisibility(View.GONE);
         mediaAdapter.notifyDataSetChanged();
 
@@ -1614,21 +1543,23 @@ public class MainActivity extends Activity {
 
     private void refreshCurrentView(boolean forceDiskScan) {
         BrutalistUi.Palette p = new BrutalistUi.Palette(inverted);
-        viewToggleBtn.setText(VIEW_ICON.equals(viewMode) ? "LIST" : "ICON");
+        upBtn.setText("UP");
         renderHeaderBanners(p);
 
         if (safMode && safTreeUri != null) {
             pathTextView.setText("SAF: " + safTreeUri.getLastPathSegment());
             upBtn.setEnabled(true);
+            upBtn.setAlpha(1f);
             loadSafAsync();
             return;
         }
 
         pathTextView.setText(currentDir.getAbsolutePath());
-        upBtn.setEnabled(!currentDir.equals(rootDir));
+        boolean canUp = !currentDir.equals(rootDir);
+        upBtn.setEnabled(canUp);
+        upBtn.setAlpha(canUp ? 1f : 0.45f);
 
         if (!hasStoragePermission()) {
-            appSubView.setText("ACCESS REQUIRED");
             displayedEntries = Collections.emptyList();
             gridView.setVisibility(View.GONE);
             listView.setVisibility(View.GONE);
@@ -1650,8 +1581,6 @@ public class MainActivity extends Activity {
         final boolean hidden = showHidden;
         final String q = searchQuery;
         final int sort = sortMode;
-
-        appSubView.setText("LOADING...");
 
         ioExecutor.execute(new Runnable() {
             @Override
@@ -1708,7 +1637,6 @@ public class MainActivity extends Activity {
         final boolean hidden = showHidden;
         final String q = searchQuery.trim().toLowerCase(Locale.US);
 
-        appSubView.setText("LOADING SAF...");
         ioExecutor.execute(new Runnable() {
             @Override
             public void run() {
@@ -1771,13 +1699,7 @@ public class MainActivity extends Activity {
     }
 
     private void updateAdapterAndVisibility() {
-        String sortLabel = sortMode == FileOpsHelper.SORT_SIZE ? "SIZE"
-                : (sortMode == FileOpsHelper.SORT_DATE ? "DATE" : "NAME");
-        viewToggleBtn.setText(VIEW_ICON.equals(viewMode) ? "LIST" : "ICON");
-
         int count = safMode ? displayedSaf.size() : displayedEntries.size();
-        String prefix = safMode ? count + " SAF ITEMS" : count + (count == 1 ? " ITEM" : " ITEMS");
-        appSubView.setText(prefix + " · " + viewMode + " · " + sortLabel);
 
         fileAdapter.notifyDataSetChanged();
 
@@ -2370,6 +2292,26 @@ public class MainActivity extends Activity {
         modalSheet.addView(divider);
 
         // Zero boundary lines between config rows
+        LinearLayout modeRow = makeConfigRow("MODE", p);
+        LinearLayout modeBtns = new LinearLayout(this);
+        modeBtns.setOrientation(LinearLayout.HORIZONTAL);
+        addMiniChoice(modeBtns, APP_MODE_FILES, APP_MODE_FILES.equals(appMode), p, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                switchAppMode(APP_MODE_FILES);
+                openConfigSheet();
+            }
+        });
+        addMiniChoice(modeBtns, APP_MODE_MEDIA, APP_MODE_MEDIA.equals(appMode), p, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                switchAppMode(APP_MODE_MEDIA);
+                openConfigSheet();
+            }
+        });
+        modeRow.addView(modeBtns);
+        modalSheet.addView(modeRow);
+
         if (APP_MODE_MEDIA.equals(appMode)) {
             LinearLayout mvRow = makeConfigRow("VIEW", p);
             LinearLayout mvBtns = new LinearLayout(this);
@@ -2388,6 +2330,15 @@ public class MainActivity extends Activity {
             }
             mvRow.addView(mvBtns);
             modalSheet.addView(mvRow);
+
+            addConfigToggleRow("FILTER", "SEARCH", filterBar.getVisibility() == View.VISIBLE, p,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            hideModal();
+                            openFilterBar();
+                        }
+                    });
 
             LinearLayout mfRow = makeConfigRow("MEDIA", p);
             LinearLayout mfBtns = new LinearLayout(this);
@@ -2452,6 +2403,15 @@ public class MainActivity extends Activity {
             });
             viewRow.addView(viewBtns);
             modalSheet.addView(viewRow);
+
+            addConfigToggleRow("FILTER", "SEARCH", filterBar.getVisibility() == View.VISIBLE, p,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            hideModal();
+                            openFilterBar();
+                        }
+                    });
 
             LinearLayout sortRow = makeConfigRow("SORT", p);
             LinearLayout sortBtns = new LinearLayout(this);

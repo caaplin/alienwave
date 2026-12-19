@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>File Manager Final Draft — Iteration 1 Chosen (ASD-STE100)</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F2F2F2;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 20px;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      line-height: 1.65;
+      padding: 28px 20px 80px;
+    }
+
+    .page {
+      max-width: 1160px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .page-header {
+      background: var(--bg);
+      border: 4px solid var(--fg);
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.55rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .card {
+      background: var(--bg);
+      border: 4px solid var(--fg);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      border-bottom: 4px solid var(--fg);
+      padding-bottom: 14px;
+    }
+
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 5px 12px;
+      display: inline-block;
+    }
+
+    .card h2 {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      margin-top: 6px;
+    }
+
+    .icon-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 900;
+    }
+
+    .icon-preview {
+      width: 44px;
+      height: 44px;
+      border: 3px solid var(--fg);
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background: #FFFFFF;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 382px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 940px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+      .phone-wrap {
+        align-items: center;
+      }
+    }
+
+    .phone-wrap {
+      position: sticky;
+      top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (max-width: 940px) {
+      .phone-wrap {
+        position: static;
+      }
+    }
+
+    .helper-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: 368px;
+      max-width: 100%;
+    }
+
+    .helper-btn {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--fg);
+      background: var(--bg);
+      color: var(--fg);
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    .helper-btn:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .phone-frame {
+      width: 368px;
+      max-width: 100%;
+      height: 676px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      flex: 1;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.3;
+      user-select: none;
+    }
+
+    .phone-screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .p-status {
+      height: 22px;
+      padding: 0 10px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .p-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px;
+      padding-bottom: 124px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .p-row {
+      border: 2px solid var(--s-fg);
+      padding: 9px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .p-row:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .p-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .p-tile {
+      border: 2px solid var(--s-fg);
+      height: 98px;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 9.5px;
+      font-weight: 900;
+      cursor: pointer;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      overflow: hidden;
+    }
+
+    .p-tile:hover {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .p-tile svg {
+      width: 100%;
+      height: 60px;
+      border: 1px solid currentColor;
+      background: #FFFFFF;
+    }
+
+    .filter-pop {
+      border-top: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      display: none;
+      flex-shrink: 0;
+    }
+
+    .filter-pop.open {
+      display: flex;
+    }
+
+    .filter-pop input {
+      flex: 1;
+      border: none;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 9px 10px;
+      outline: none;
+    }
+
+    .filter-pop button {
+      border: none;
+      border-left: 2px solid var(--s-fg);
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      padding: 0 12px;
+      cursor: pointer;
+    }
+
+    /* SINGLE BOTTOM BAR: [FIXED-WIDTH UP/ALBUMS] [FULL STORAGE PATH] */
+    .bottom-bar {
+      border-top: 3px solid var(--s-fg);
+      background: var(--s-bg);
+      display: flex;
+      align-items: stretch;
+      height: 46px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .bar-btn {
+      width: 72px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: none;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .bar-path {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      font-size: 11px;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* FLOATING $ AND + ABOVE THE BOTTOM BAR */
+    .fab-stack {
+      position: absolute;
+      right: 12px;
+      bottom: 58px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 30;
+    }
+
+    .fab-stack.viewer-mode {
+      bottom: 14px;
+    }
+
+    .fab-stack.hidden {
+      display: none;
+    }
+
+    .fab {
+      width: 46px;
+      height: 46px;
+      border: 3px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 21px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .fab.fill {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* PURE VIEWER */
+    .viewer {
+      position: absolute;
+      inset: 22px 0 0 0;
+      background: #000000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .viewer.open {
+      display: flex;
+    }
+
+    .stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.14s ease-out;
+    }
+
+    .art {
+      width: 92%;
+      height: 78%;
+      border: 3px solid #FFFFFF;
+      background: #FFFFFF;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .art svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .v-back {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 28;
+      border: 3px solid #FFFFFF;
+      background: #000000;
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      padding: 7px 11px;
+      cursor: pointer;
+    }
+
+    .v-zoom {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 28;
+      border: 2px solid #FFFFFF;
+      background: #000000;
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 900;
+      padding: 4px 7px;
+      display: none;
+    }
+
+    .v-zoom.show {
+      display: block;
+    }
+
+    /* MODAL */
+    .modal-bg {
+      position: absolute;
+      inset: 22px 0 0 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      z-index: 40;
+    }
+
+    .modal-bg.open {
+      display: flex;
+    }
+
+    .sheet {
+      width: 100%;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-top: 3px solid var(--s-fg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      max-height: 86%;
+      overflow-y: auto;
+    }
+
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 3px solid var(--s-fg);
+      padding-bottom: 7px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .sheet-head span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cfg-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 4px 0;
+    }
+
+    .btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 7px 9px;
+      cursor: pointer;
+    }
+
+    .btn.fill {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .btn-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .toast {
+      position: absolute;
+      top: 28px;
+      left: 8px;
+      right: 8px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: 2px solid var(--s-fg);
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 900;
+      display: none;
+      z-index: 50;
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    .notes-col {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .sub-box {
+      border: 3px solid var(--fg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .sub-box h3 {
+      font-family: var(--font-mono);
+      font-size: 0.94rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 3px solid var(--fg);
+      padding-bottom: 6px;
+    }
+
+    .sub-box ul,
+    .sub-box ol {
+      padding-left: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      font-weight: 700;
+      border: 2px solid var(--fg);
+      padding: 0 5px;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+
+    <header class="page-header">
+      <h1>File Manager · Final Draft</h1>
+      <p>
+        This draft puts the <code>FILES</code> / <code>MEDIA</code> toggle inside <code>$</code>.
+        Toggling mode keeps the <code>UP</code> / <code>ALBUMS</code> button and the storage path bar the exact same size.
+        All text uses large font size and ASD-STE100 style.
+      </p>
+    </header>
+
+    <section class="card">
+      <div class="card-top">
+        <div>
+          <span class="tag">Chosen Layout</span>
+          <h2>Bottom Bar + Floating + And $</h2>
+        </div>
+        <div class="icon-badge">
+          <img class="icon-preview" src="../icons/icon_files.png" alt="File Manager Icon" />
+          <span>KEPT ICON</span>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="phone-wrap">
+          <div class="phone-frame">
+            <div class="phone-screen" id="screen">
+              <div class="p-status">
+                <span>11:53</span>
+                <span id="status">FILES · 07</span>
+              </div>
+
+              <div class="toast" id="toast"></div>
+
+              <div class="p-body" id="body"></div>
+
+              <div class="filter-pop" id="filterPop">
+                <input type="text" id="filterInput" placeholder="FILTER NAME..." />
+                <button type="button" id="filterClose">X</button>
+              </div>
+
+              <!-- SINGLE BOTTOM BAR: [FIXED-WIDTH UP/ALBUMS] [FULL STORAGE PATH] -->
+              <div class="bottom-bar">
+                <button type="button" class="bar-btn" id="leftBtn">UP</button>
+                <span class="bar-path" id="pathText">/storage/emulated/0/DCIM/Camera</span>
+              </div>
+
+              <!-- FLOATING $ AND + ABOVE THE BOTTOM BAR -->
+              <div class="fab-stack" id="fabStack">
+                <button type="button" class="fab" id="dollarBtn">$</button>
+                <button type="button" class="fab fill" id="plusBtn">+</button>
+              </div>
+
+              <!-- PURE FULLSCREEN VIEWER -->
+              <div class="viewer" id="viewer">
+                <button type="button" class="v-back" id="vBack">BACK</button>
+                <span class="v-zoom" id="vZoom">1.0X</span>
+                <div class="stage" id="stage">
+                  <div class="art" id="art"></div>
+                </div>
+              </div>
+
+              <div class="modal-bg" id="modalBg">
+                <div class="sheet" id="sheet"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="helper-bar">
+            <button type="button" class="helper-btn" id="prevBtn">Prev Img</button>
+            <button type="button" class="helper-btn" id="nextBtn">Next Img</button>
+            <button type="button" class="helper-btn" id="zoomBtn">Zoom Step</button>
+            <button type="button" class="helper-btn" id="invBtn">Invert</button>
+          </div>
+        </div>
+
+        <div class="notes-col">
+          <div class="sub-box">
+            <h3>Exact Layout Rules</h3>
+            <ol>
+              <li>The top <code>FILES</code> title bar and API badge are removed.</li>
+              <li>Content starts right below the Android status bar.</li>
+              <li>One bar sits at the bottom of the screen.</li>
+              <li>The left button is <code>UP</code> (in <code>FILES</code>) or <code>ALBUMS</code> / <code>MEDIA</code> (in <code>MEDIA</code>). It uses a fixed width (<code>72dp</code>) so its size never changes.</li>
+              <li>The <code>FILES</code> / <code>MEDIA</code> toggle sits inside <code>$</code>.</li>
+              <li>The storage path uses all remaining horizontal width. Toggling mode keeps the path bar the exact same size.</li>
+              <li>There is no mode toggle and no <code>ICON</code> / <code>LIST</code> button on the bottom bar.</li>
+              <li>The <code>$</code> button and <code>+</code> button float at bottom-right above the bottom bar.</li>
+              <li>The <code>+</code> button hides in <code>MEDIA</code> mode and in the viewer.</li>
+              <li>Both floating buttons hide when any popup panel opens.</li>
+            </ol>
+          </div>
+
+          <div class="sub-box">
+            <h3>Pure Viewer Rules</h3>
+            <ul>
+              <li>The viewer shows only the image or video, a floating <code>BACK</code> button (top-left), and the floating <code>$</code> button (bottom-right).</li>
+              <li>There is no top filename bar, no <code>COLOR</code> button, and no bottom white metadata bar.</li>
+              <li>In viewer <code>$</code>, the file name sits at the top. <code>SHOW IN FOLDER</code> is removed.</li>
+              <li>Viewer <code>$</code> keeps <code>SHARE</code>, <code>SET AS</code> / <code>OPEN</code>, <code>EXIF</code> / <code>INFO</code>, and <code>DELETE</code>.</li>
+              <li>Pinch or double-tap to zoom (<code>1.0X</code> → <code>2.2X</code> → <code>3.6X</code>).</li>
+              <li>Swipe left or right at <code>1.0X</code> zoom to view the next or previous item.</li>
+            </ul>
+          </div>
+
+          <div class="sub-box">
+            <h3>Assumptions</h3>
+            <ul>
+              <li>In browse mode, the bottom padding keeps the last row visible above the floating <code>$</code> and <code>+</code> buttons.</li>
+              <li>In the viewer, the floating <code>$</code> button drops down to <code>14dp</code> from the bottom because the bottom bar is covered.</li>
+              <li>The search bar stays hidden until you tap <code>FILTER</code> inside <code>$</code>. It then opens right above the bottom bar.</li>
+              <li>Swipe moves through the current folder media (in <code>FILES</code>) or current album list (in <code>MEDIA</code>).</li>
+              <li>In the real Android app, <code>$</code> keeps zero dividing lines between config rows.</li>
+              <li>We keep <code>icons/icon_files.png</code> and package <code>com.alienwave.file_manager</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const items = [
+        { name: "IMG_20261219_0842_peaks.jpg", kind: "IMG", meta: "4032x3024 · 2.8 MB", motif: "peaks" },
+        { name: "IMG_20261218_1911_grid.png", kind: "IMG", meta: "2048x2048 · 1.1 MB", motif: "grid" },
+        { name: "VID_20261218_1705_walk.mp4", kind: "VID", meta: "1080p · 0:24 · 14.2 MB", motif: "play" },
+        { name: "IMG_20261217_1130_sun.jpg", kind: "IMG", meta: "3024x4032 · 2.1 MB", motif: "sun" },
+        { name: "shot_chat_v011.png", kind: "IMG", meta: "1080x2400 · 195 KB", motif: "bars" },
+        { name: "IMG_20261215_0604_tile.png", kind: "IMG", meta: "1600x1600 · 420 KB", motif: "checker" },
+        { name: "notes_draft.txt", kind: "TXT", meta: "Text · 4 KB", motif: "bars" }
+      ];
+      const mediaOnly = items.filter(function (x) { return x.kind !== "TXT"; });
+
+      function drawSvg(motif) {
+        if (motif === "peaks") {
+          return '<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#fff"/><polygon points="5,85 40,26 70,64 88,40 115,85" fill="#000"/><circle cx="94" cy="20" r="9" fill="#000"/></svg>';
+        }
+        if (motif === "grid") {
+          return '<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#fff"/><rect x="12" y="10" width="96" height="70" fill="none" stroke="#000" stroke-width="5"/><line x1="60" y1="10" x2="60" y2="80" stroke="#000" stroke-width="4"/><line x1="12" y1="45" x2="108" y2="45" stroke="#000" stroke-width="4"/></svg>';
+        }
+        if (motif === "play") {
+          return '<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#000"/><rect x="12" y="10" width="96" height="70" fill="none" stroke="#fff" stroke-width="4"/><polygon points="48,26 84,45 48,64" fill="#fff"/></svg>';
+        }
+        if (motif === "sun") {
+          return '<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#fff"/><circle cx="60" cy="40" r="22" fill="#000"/><line x1="0" y1="68" x2="120" y2="68" stroke="#000" stroke-width="5"/><line x1="0" y1="79" x2="120" y2="79" stroke="#000" stroke-width="3"/></svg>';
+        }
+        if (motif === "bars") {
+          return '<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#fff"/><rect x="16" y="14" width="22" height="62" fill="#000"/><rect x="49" y="28" width="22" height="48" fill="#000"/><rect x="82" y="42" width="22" height="34" fill="#000"/></svg>';
+        }
+        return '<svg viewBox="0 0 120 90"><rect width="120" height="90" fill="#fff"/><rect x="10" y="10" width="25" height="25" fill="#000"/><rect x="60" y="10" width="25" height="25" fill="#000"/><rect x="35" y="35" width="25" height="25" fill="#000"/><rect x="85" y="35" width="25" height="25" fill="#000"/><rect x="10" y="60" width="25" height="20" fill="#000"/><rect x="60" y="60" width="25" height="20" fill="#000"/></svg>';
+      }
+
+      const st = {
+        mode: "FILES",
+        filesView: "LIST",
+        mediaView: "GRID",
+        albums: false,
+        folder: "/storage/emulated/0/DCIM/Camera",
+        filter: "",
+        inverted: false,
+        viewerIdx: -1,
+        zoom: 1,
+        modalOpen: false
+      };
+
+      const screen = document.getElementById("screen");
+      const status = document.getElementById("status");
+      const toast = document.getElementById("toast");
+      const body = document.getElementById("body");
+      const filterPop = document.getElementById("filterPop");
+      const filterInput = document.getElementById("filterInput");
+      const filterClose = document.getElementById("filterClose");
+      const leftBtn = document.getElementById("leftBtn");
+      const pathText = document.getElementById("pathText");
+      const fabStack = document.getElementById("fabStack");
+      const dollarBtn = document.getElementById("dollarBtn");
+      const plusBtn = document.getElementById("plusBtn");
+      const viewer = document.getElementById("viewer");
+      const stage = document.getElementById("stage");
+      const art = document.getElementById("art");
+      const vBack = document.getElementById("vBack");
+      const vZoom = document.getElementById("vZoom");
+      const modalBg = document.getElementById("modalBg");
+      const sheet = document.getElementById("sheet");
+      let toastT = null;
+
+      function ping(msg) {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastT);
+        toastT = setTimeout(function () { toast.classList.remove("show"); }, 1800);
+      }
+
+      function syncFabs() {
+        const viewing = st.viewerIdx >= 0;
+        fabStack.classList.toggle("hidden", st.modalOpen);
+        fabStack.classList.toggle("viewer-mode", viewing);
+        plusBtn.style.display = (!viewing && st.mode === "FILES") ? "block" : "none";
+      }
+
+      function applyZoom() {
+        stage.style.transform = "scale(" + st.zoom + ")";
+        vZoom.textContent = st.zoom.toFixed(1) + "X";
+        vZoom.classList.toggle("show", st.zoom > 1);
+      }
+
+      function openViewer(idx) {
+        st.viewerIdx = (idx + mediaOnly.length) % mediaOnly.length;
+        st.zoom = 1;
+        art.innerHTML = drawSvg(mediaOnly[st.viewerIdx].motif);
+        applyZoom();
+        viewer.classList.add("open");
+        syncFabs();
+      }
+
+      function closeViewer() {
+        st.viewerIdx = -1;
+        st.zoom = 1;
+        viewer.classList.remove("open");
+        syncFabs();
+      }
+
+      function cycleZoom() {
+        if (st.viewerIdx < 0) return;
+        st.zoom = st.zoom === 1 ? 2.2 : (st.zoom === 2.2 ? 3.6 : 1);
+        applyZoom();
+      }
+
+      function step(delta) {
+        if (st.viewerIdx < 0) {
+          openViewer(0);
+          return;
+        }
+        openViewer(st.viewerIdx + delta);
+        ping((st.viewerIdx + 1) + " / " + mediaOnly.length + " · " + mediaOnly[st.viewerIdx].name);
+      }
+
+      function openModal() {
+        st.modalOpen = true;
+        modalBg.classList.add("open");
+        syncFabs();
+      }
+
+      function closeModal() {
+        st.modalOpen = false;
+        modalBg.classList.remove("open");
+        syncFabs();
+      }
+
+      function render() {
+        screen.classList.toggle("inverted", st.inverted);
+        const q = st.filter.trim().toLowerCase();
+        const src = st.mode === "FILES" ? items : mediaOnly;
+        const list = src.filter(function (x) { return !q || x.name.toLowerCase().includes(q); });
+        status.textContent = st.mode + " · " + String(list.length).padStart(2, "0");
+        leftBtn.textContent = st.mode === "FILES" ? "UP" : (st.albums ? "MEDIA" : "ALBUMS");
+        pathText.textContent = st.mode === "FILES" ? st.folder : (st.albums ? "ALBUM BUCKETS" : "ALL MEDIA");
+
+        body.innerHTML = "";
+        if (st.mode === "MEDIA" && st.albums) {
+          [["ALL MEDIA", 6], ["Camera", 4], ["Screenshots", 2]].forEach(function (a) {
+            const r = document.createElement("div");
+            r.className = "p-row";
+            r.innerHTML = "<span>" + a[0] + "</span><span>" + a[1] + " ITEMS</span>";
+            r.onclick = function () { st.albums = false; render(); };
+            body.appendChild(r);
+          });
+          syncFabs();
+          return;
+        }
+
+        const useGrid = (st.mode === "FILES" && st.filesView === "ICON") || (st.mode === "MEDIA" && st.mediaView === "GRID");
+        if (useGrid) {
+          const g = document.createElement("div");
+          g.className = "p-grid";
+          list.forEach(function (m) {
+            const t = document.createElement("div");
+            t.className = "p-tile";
+            t.innerHTML = drawSvg(m.motif) + "<span>" + (st.mode === "MEDIA" ? m.kind : m.name) + "</span>";
+            t.onclick = function () {
+              const mi = mediaOnly.indexOf(m);
+              if (mi >= 0) openViewer(mi);
+              else ping("Open " + m.name);
+            };
+            g.appendChild(t);
+          });
+          body.appendChild(g);
+        } else {
+          list.forEach(function (m) {
+            const r = document.createElement("div");
+            r.className = "p-row";
+            r.innerHTML = "<span>[" + m.kind + "] " + m.name + "</span><span>" + (m.kind === "TXT" ? "OPEN" : "VIEW") + "</span>";
+            r.onclick = function () {
+              const mi = mediaOnly.indexOf(m);
+              if (mi >= 0) openViewer(mi);
+              else ping("Open " + m.name);
+            };
+            body.appendChild(r);
+          });
+        }
+        syncFabs();
+      }
+
+      function openSheet() {
+        sheet.innerHTML = "";
+        const viewing = st.viewerIdx >= 0;
+        const item = viewing ? mediaOnly[st.viewerIdx] : null;
+        const head = document.createElement("div");
+        head.className = "sheet-head";
+        head.innerHTML = "<span>" + (viewing ? item.name : "$ CONFIG") + "</span>";
+        const x = document.createElement("button");
+        x.className = "btn";
+        x.textContent = "X";
+        x.onclick = closeModal;
+        head.appendChild(x);
+        sheet.appendChild(head);
+
+        if (viewing) {
+          const p1 = document.createElement("div");
+          p1.className = "btn-pair";
+          ["SHARE", item.kind === "VID" ? "OPEN" : "SET AS"].forEach(function (lbl) {
+            const b = document.createElement("button");
+            b.className = "btn";
+            b.textContent = lbl;
+            b.onclick = function () { closeModal(); ping(lbl + ": " + item.name); };
+            p1.appendChild(b);
+          });
+          sheet.appendChild(p1);
+
+          const p2 = document.createElement("div");
+          p2.className = "btn-pair";
+          const ex = document.createElement("button");
+          ex.className = "btn";
+          ex.textContent = "EXIF / INFO";
+          ex.onclick = function () { closeModal(); ping(item.meta); };
+          const del = document.createElement("button");
+          del.className = "btn fill";
+          del.textContent = "DELETE";
+          del.onclick = function () { closeModal(); ping("Delete " + item.name); };
+          p2.appendChild(ex);
+          p2.appendChild(del);
+          sheet.appendChild(p2);
+        } else {
+          const mRow = document.createElement("div");
+          mRow.className = "cfg-row";
+          mRow.innerHTML = "<span>MODE</span>";
+          const mGrp = document.createElement("div");
+          mGrp.style.display = "flex";
+          mGrp.style.gap = "5px";
+          ["FILES", "MEDIA"].forEach(function (mode) {
+            const b = document.createElement("button");
+            b.className = "btn" + (st.mode === mode ? " fill" : "");
+            b.textContent = mode;
+            b.onclick = function () {
+              st.mode = mode;
+              st.albums = false;
+              render();
+              openSheet();
+            };
+            mGrp.appendChild(b);
+          });
+          mRow.appendChild(mGrp);
+          sheet.appendChild(mRow);
+
+          const vRow = document.createElement("div");
+          vRow.className = "cfg-row";
+          vRow.innerHTML = "<span>VIEW</span>";
+          const grp = document.createElement("div");
+          grp.style.display = "flex";
+          grp.style.gap = "5px";
+          (st.mode === "FILES" ? ["ICON", "LIST"] : ["GRID", "ALBUMS", "LIST"]).forEach(function (v) {
+            const active = st.mode === "FILES"
+              ? st.filesView === v
+              : (v === "ALBUMS" ? st.albums : (!st.albums && st.mediaView === v));
+            const b = document.createElement("button");
+            b.className = "btn" + (active ? " fill" : "");
+            b.textContent = v;
+            b.onclick = function () {
+              if (st.mode === "FILES") st.filesView = v;
+              else if (v === "ALBUMS") st.albums = true;
+              else { st.albums = false; st.mediaView = v; }
+              render();
+              openSheet();
+            };
+            grp.appendChild(b);
+          });
+          vRow.appendChild(grp);
+          sheet.appendChild(vRow);
+
+          const fRow = document.createElement("div");
+          fRow.className = "cfg-row";
+          fRow.innerHTML = "<span>FILTER</span>";
+          const fBtn = document.createElement("button");
+          fBtn.className = "btn";
+          fBtn.textContent = "SEARCH";
+          fBtn.onclick = function () {
+            closeModal();
+            filterPop.classList.add("open");
+            filterInput.focus();
+          };
+          fRow.appendChild(fBtn);
+          sheet.appendChild(fRow);
+
+          const invRow = document.createElement("div");
+          invRow.className = "cfg-row";
+          invRow.innerHTML = "<span>INVERT</span>";
+          const invBtn = document.createElement("button");
+          invBtn.className = "btn" + (st.inverted ? " fill" : "");
+          invBtn.textContent = st.inverted ? "B/W" : "W/B";
+          invBtn.onclick = function () {
+            st.inverted = !st.inverted;
+            render();
+            openSheet();
+          };
+          invRow.appendChild(invBtn);
+          sheet.appendChild(invRow);
+        }
+        openModal();
+      }
+
+      leftBtn.onclick = function () {
+        if (st.mode === "FILES") {
+          st.folder = st.folder === "/storage/emulated/0" ? "/storage/emulated/0/DCIM/Camera" : "/storage/emulated/0";
+        } else {
+          st.albums = !st.albums;
+        }
+        render();
+      };
+      dollarBtn.onclick = openSheet;
+      plusBtn.onclick = function () { ping("New file or folder"); };
+      vBack.onclick = closeViewer;
+      modalBg.onclick = function (e) { if (e.target === modalBg) closeModal(); };
+      filterInput.oninput = function () { st.filter = filterInput.value; render(); };
+      filterClose.onclick = function () {
+        st.filter = "";
+        filterInput.value = "";
+        filterPop.classList.remove("open");
+        render();
+      };
+
+      let downX = null;
+      viewer.addEventListener("pointerdown", function (e) { downX = e.clientX; });
+      viewer.addEventListener("pointerup", function (e) {
+        if (downX === null) return;
+        const dx = e.clientX - downX;
+        downX = null;
+        if (st.zoom === 1 && Math.abs(dx) > 42) step(dx < 0 ? 1 : -1);
+      });
+      art.addEventListener("dblclick", cycleZoom);
+
+      document.getElementById("prevBtn").onclick = function () { step(-1); };
+      document.getElementById("nextBtn").onclick = function () { step(1); };
+      document.getElementById("zoomBtn").onclick = cycleZoom;
+      document.getElementById("invBtn").onclick = function () { st.inverted = !st.inverted; render(); };
+
+      render();
+    })();
+  </script>
+</body>
+</html>
