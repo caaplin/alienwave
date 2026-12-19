@@ -11,6 +11,11 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.media.ExifInterface;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -27,8 +32,12 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.TypedValue;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.inputmethod.InputMethodManager;
@@ -37,8 +46,10 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
@@ -167,10 +178,44 @@ public class MainActivity extends Activity {
     private MediaAdapter mediaAdapter;
     private AlbumAdapter albumAdapter;
 
+    private static final class ViewerTarget {
+        final MediaIndexHelper.MediaItem item;
+        final File directFile;
+
+        ViewerTarget(MediaIndexHelper.MediaItem item, File directFile) {
+            this.item = item;
+            this.directFile = directFile;
+        }
+    }
+
     private FrameLayout viewerOverlay;
-    private Button viewerCloseBtn;
+    private ImageView viewerPrevPreview;
+    private ImageView viewerNextPreview;
     private ZoomImageView viewerImageView;
     private VideoView viewerVideoView;
+    private LinearLayout viewerVideoControls;
+    private Button videoPlayPauseBtn;
+    private TextView videoTimeView;
+    private SeekBar videoSeekBar;
+
+    private boolean viewerControlsVisible = false;
+    private boolean viewerAnimating = false;
+    private boolean seekingVideo = false;
+    private int videoDurationMs = 0;
+
+    private final Runnable videoProgressTask = new Runnable() {
+        @Override
+        public void run() {
+            if (viewerOverlay == null || viewerOverlay.getVisibility() != View.VISIBLE
+                    || activeViewerItem == null || !activeViewerItem.isVideo || seekingVideo) {
+                return;
+            }
+            updateVideoProgressUi();
+            if (viewerVideoControls != null && viewerVideoControls.getVisibility() == View.VISIBLE) {
+                mainHandler.postDelayed(this, 200);
+            }
+        }
+    };
 
     private LinearLayout fabStack;
     private Button dollarFab;
@@ -451,6 +496,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         mainHandler.removeCallbacks(debouncedFilterTask);
+        mainHandler.removeCallbacks(videoProgressTask);
         ioExecutor.shutdownNow();
         if (thumbLoader != null) {
             thumbLoader.shutdown();
@@ -833,8 +879,6 @@ public class MainActivity extends Activity {
         plusFab.setBackground(BrutalistUi.box(p.invBg, p.fg, BrutalistUi.dp(this, 3)));
 
         viewerOverlay.setBackgroundColor(Color.BLACK);
-        viewerCloseBtn.setTextColor(Color.WHITE);
-        viewerCloseBtn.setBackground(BrutalistUi.box(Color.BLACK, Color.WHITE, BrutalistUi.dp(this, 3)));
 
         fileAdapter.updatePalette(p);
         mediaAdapter.updatePalette(p);
@@ -896,6 +940,7 @@ public class MainActivity extends Activity {
         boolean viewing = viewerOverlay != null && viewerOverlay.getVisibility() == View.VISIBLE;
         boolean filterOpen = filterBar != null && filterBar.getVisibility() == View.VISIBLE;
         boolean isFiles = APP_MODE_FILES.equals(appMode);
+        boolean showDollar = !modalOpen && (!viewing || viewerControlsVisible);
         if (fabStack != null) {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) fabStack.getLayoutParams();
             int targetBottom = BrutalistUi.dp(this, viewing ? 14 : (filterOpen ? 104 : 58));
@@ -903,14 +948,34 @@ public class MainActivity extends Activity {
                 lp.bottomMargin = targetBottom;
                 fabStack.setLayoutParams(lp);
             }
-            fabStack.setVisibility(modalOpen ? View.GONE : View.VISIBLE);
+            fabStack.setVisibility(showDollar ? View.VISIBLE : View.GONE);
         }
         if (dollarFab != null) {
-            dollarFab.setVisibility(modalOpen ? View.GONE : View.VISIBLE);
+            dollarFab.setVisibility(showDollar ? View.VISIBLE : View.GONE);
         }
         if (plusFab != null) {
             plusFab.setVisibility((!modalOpen && !viewing && isFiles) ? View.VISIBLE : View.GONE);
         }
+        if (viewerVideoControls != null) {
+            boolean showVidBar = viewing && !modalOpen && viewerControlsVisible
+                    && activeViewerItem != null && activeViewerItem.isVideo;
+            viewerVideoControls.setVisibility(showVidBar ? View.VISIBLE : View.GONE);
+            if (showVidBar) {
+                updateVideoProgressUi();
+                mainHandler.removeCallbacks(videoProgressTask);
+                mainHandler.post(videoProgressTask);
+            } else {
+                mainHandler.removeCallbacks(videoProgressTask);
+            }
+        }
+    }
+
+    private void toggleViewerControls() {
+        if (viewerOverlay == null || viewerOverlay.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        viewerControlsVisible = !viewerControlsVisible;
+        syncFabs();
     }
 
     private void openFilterBar() {
@@ -1026,18 +1091,37 @@ public class MainActivity extends Activity {
         viewerOverlay.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
+        viewerPrevPreview = new ImageView(this);
+        viewerPrevPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        viewerPrevPreview.setVisibility(View.INVISIBLE);
+        viewerPrevPreview.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        viewerOverlay.addView(viewerPrevPreview);
+
+        viewerNextPreview = new ImageView(this);
+        viewerNextPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        viewerNextPreview.setVisibility(View.INVISIBLE);
+        viewerNextPreview.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        viewerOverlay.addView(viewerNextPreview);
+
         viewerImageView = new ZoomImageView(this);
         viewerImageView.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         viewerImageView.setOnSwipeListener(new ZoomImageView.OnSwipeListener() {
             @Override
-            public void onSwipeNext() {
-                navigateViewer(1);
+            public void onSwipeDrag(float dx) {
+                onViewerSwipeDrag(viewerImageView, dx);
             }
 
             @Override
-            public void onSwipePrev() {
-                navigateViewer(-1);
+            public void onSwipeRelease(float dx, float velocityX) {
+                onViewerSwipeRelease(viewerImageView, dx, velocityX);
+            }
+
+            @Override
+            public void onSingleTap() {
+                toggleViewerControls();
             }
         });
         viewerOverlay.addView(viewerImageView);
@@ -1048,43 +1132,250 @@ public class MainActivity extends Activity {
         vLp.gravity = Gravity.CENTER;
         viewerVideoView.setLayoutParams(vLp);
         viewerVideoView.setVisibility(View.GONE);
-        viewerVideoView.setOnClickListener(new View.OnClickListener() {
+        attachVideoTouchHandler();
+        viewerOverlay.addView(viewerVideoView);
+
+        buildVideoControls();
+        viewerOverlay.addView(viewerVideoControls);
+    }
+
+    private void buildVideoControls() {
+        viewerVideoControls = new LinearLayout(this);
+        viewerVideoControls.setOrientation(LinearLayout.VERTICAL);
+        viewerVideoControls.setVisibility(View.GONE);
+        viewerVideoControls.setBackground(BrutalistUi.box(Color.BLACK, Color.WHITE, BrutalistUi.dp(this, 2)));
+        viewerVideoControls.setPadding(
+                BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 8),
+                BrutalistUi.dp(this, 10), BrutalistUi.dp(this, 8));
+        FrameLayout.LayoutParams ctrlLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        ctrlLp.gravity = Gravity.BOTTOM;
+        ctrlLp.leftMargin = BrutalistUi.dp(this, 10);
+        ctrlLp.rightMargin = BrutalistUi.dp(this, 10);
+        ctrlLp.bottomMargin = BrutalistUi.dp(this, 74);
+        viewerVideoControls.setLayoutParams(ctrlLp);
+        viewerVideoControls.setClickable(true);
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        videoPlayPauseBtn = new Button(this);
+        videoPlayPauseBtn.setText("PAUSE");
+        videoPlayPauseBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        videoPlayPauseBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        videoPlayPauseBtn.setTextColor(Color.BLACK);
+        videoPlayPauseBtn.setBackgroundColor(Color.WHITE);
+        videoPlayPauseBtn.setStateListAnimator(null);
+        videoPlayPauseBtn.setAllCaps(true);
+        videoPlayPauseBtn.setPadding(
+                BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 6),
+                BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 6));
+        videoPlayPauseBtn.setMinHeight(0);
+        videoPlayPauseBtn.setMinimumHeight(0);
+        videoPlayPauseBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (viewerVideoView.isPlaying()) {
                     viewerVideoView.pause();
+                    videoPlayPauseBtn.setText("PLAY");
                 } else {
                     viewerVideoView.start();
+                    videoPlayPauseBtn.setText("PAUSE");
+                    mainHandler.removeCallbacks(videoProgressTask);
+                    mainHandler.post(videoProgressTask);
                 }
             }
         });
-        viewerOverlay.addView(viewerVideoView);
+        topRow.addView(videoPlayPauseBtn);
 
-        viewerCloseBtn = new Button(this);
-        viewerCloseBtn.setText("BACK");
-        viewerCloseBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        viewerCloseBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        viewerCloseBtn.setStateListAnimator(null);
-        viewerCloseBtn.setPadding(BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 8),
-                BrutalistUi.dp(this, 12), BrutalistUi.dp(this, 8));
-        FrameLayout.LayoutParams backLp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        backLp.gravity = Gravity.TOP | Gravity.START;
-        backLp.leftMargin = BrutalistUi.dp(this, 10);
-        backLp.topMargin = BrutalistUi.dp(this, 10);
-        viewerCloseBtn.setLayoutParams(backLp);
-        viewerCloseBtn.setOnClickListener(new View.OnClickListener() {
+        videoTimeView = BrutalistUi.monoText(this, "0:00 / 0:00", 11f, true, Color.WHITE);
+        videoTimeView.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        videoTimeView.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        topRow.addView(videoTimeView);
+        viewerVideoControls.addView(topRow);
+
+        videoSeekBar = new SeekBar(this);
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sbLp.topMargin = BrutalistUi.dp(this, 8);
+        videoSeekBar.setLayoutParams(sbLp);
+        videoSeekBar.setSplitTrack(false);
+        videoSeekBar.setPadding(BrutalistUi.dp(this, 8), BrutalistUi.dp(this, 6),
+                BrutalistUi.dp(this, 8), BrutalistUi.dp(this, 6));
+        videoSeekBar.setProgressDrawable(buildBrutalistSeekDrawable());
+        videoSeekBar.setThumb(buildBrutalistThumb());
+        videoSeekBar.setMax(1000);
+        videoSeekBar.setProgress(0);
+        videoSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
-            public void onClick(View v) {
-                closeViewer();
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (!fromUser || videoDurationMs <= 0) {
+                    return;
+                }
+                viewerVideoView.seekTo(progress);
+                videoTimeView.setText(MediaIndexHelper.formatDuration(progress)
+                        + " / " + MediaIndexHelper.formatDuration(videoDurationMs));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+                seekingVideo = true;
+                mainHandler.removeCallbacks(videoProgressTask);
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                seekingVideo = false;
+                if (videoDurationMs > 0) {
+                    viewerVideoView.seekTo(seekBar.getProgress());
+                }
+                updateVideoProgressUi();
+                if (viewerVideoControls.getVisibility() == View.VISIBLE) {
+                    mainHandler.removeCallbacks(videoProgressTask);
+                    mainHandler.post(videoProgressTask);
+                }
             }
         });
-        viewerOverlay.addView(viewerCloseBtn);
+        viewerVideoControls.addView(videoSeekBar);
     }
 
-    private void navigateViewer(int delta) {
-        if (activeViewerItem == null) {
+    private Drawable buildBrutalistSeekDrawable() {
+        int stroke = BrutalistUi.dp(this, 1);
+        int insetV = BrutalistUi.dp(this, 7);
+
+        GradientDrawable track = new GradientDrawable();
+        track.setShape(GradientDrawable.RECTANGLE);
+        track.setColor(Color.rgb(32, 32, 32));
+        track.setStroke(stroke, Color.WHITE);
+
+        GradientDrawable fill = new GradientDrawable();
+        fill.setShape(GradientDrawable.RECTANGLE);
+        fill.setColor(Color.WHITE);
+
+        ClipDrawable progress = new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL);
+        LayerDrawable layer = new LayerDrawable(new Drawable[]{
+                new InsetDrawable(track, 0, insetV, 0, insetV),
+                new InsetDrawable(progress, 0, insetV, 0, insetV)
+        });
+        layer.setId(0, android.R.id.background);
+        layer.setId(1, android.R.id.progress);
+        return layer;
+    }
+
+    private Drawable buildBrutalistThumb() {
+        GradientDrawable thumb = new GradientDrawable();
+        thumb.setShape(GradientDrawable.RECTANGLE);
+        thumb.setColor(Color.WHITE);
+        thumb.setStroke(BrutalistUi.dp(this, 1), Color.BLACK);
+        thumb.setSize(BrutalistUi.dp(this, 14), BrutalistUi.dp(this, 22));
+        return thumb;
+    }
+
+    private void updateVideoProgressUi() {
+        if (viewerVideoView == null || videoSeekBar == null || videoTimeView == null) {
             return;
+        }
+        int dur = videoDurationMs;
+        if (dur <= 0) {
+            try {
+                dur = viewerVideoView.getDuration();
+                if (dur > 0) {
+                    videoDurationMs = dur;
+                    videoSeekBar.setMax(dur);
+                }
+            } catch (IllegalStateException ignored) {
+            }
+        }
+        int pos = 0;
+        try {
+            pos = Math.max(0, viewerVideoView.getCurrentPosition());
+        } catch (IllegalStateException ignored) {
+        }
+        if (dur > 0) {
+            pos = Math.min(pos, dur);
+            videoSeekBar.setMax(dur);
+            videoSeekBar.setProgress(pos);
+            videoTimeView.setText(MediaIndexHelper.formatDuration(pos)
+                    + " / " + MediaIndexHelper.formatDuration(dur));
+        } else {
+            videoTimeView.setText("0:00 / 0:00");
+        }
+        if (videoPlayPauseBtn != null) {
+            videoPlayPauseBtn.setText(viewerVideoView.isPlaying() ? "PAUSE" : "PLAY");
+        }
+    }
+
+    private void attachVideoTouchHandler() {
+        final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+        final GestureDetector tapDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onSingleTapConfirmed(MotionEvent e) {
+                toggleViewerControls();
+                return true;
+            }
+        });
+        viewerVideoView.setOnTouchListener(new View.OnTouchListener() {
+            private float downRawX = 0f;
+            private float downRawY = 0f;
+            private boolean dragging = false;
+            private VelocityTracker vt = null;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    downRawX = event.getRawX();
+                    downRawY = event.getRawY();
+                    dragging = false;
+                    if (vt != null) {
+                        vt.recycle();
+                    }
+                    vt = VelocityTracker.obtain();
+                    vt.addMovement(event);
+                } else if (vt != null) {
+                    vt.addMovement(event);
+                }
+
+                if (action == MotionEvent.ACTION_MOVE) {
+                    float dx = event.getRawX() - downRawX;
+                    float dy = event.getRawY() - downRawY;
+                    if (!dragging && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.15f) {
+                        dragging = true;
+                    }
+                    if (dragging) {
+                        onViewerSwipeDrag(viewerVideoView, dx);
+                        return true;
+                    }
+                }
+
+                if (!dragging) {
+                    tapDetector.onTouchEvent(event);
+                }
+
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    float vx = 0f;
+                    if (vt != null) {
+                        vt.computeCurrentVelocity(1000);
+                        vx = vt.getXVelocity();
+                        vt.recycle();
+                        vt = null;
+                    }
+                    if (dragging) {
+                        dragging = false;
+                        float dx = event.getRawX() - downRawX;
+                        onViewerSwipeRelease(viewerVideoView, dx, action == MotionEvent.ACTION_CANCEL ? 0f : vx);
+                    }
+                }
+                return true;
+            }
+        });
+    }
+
+    private ViewerTarget resolveViewerNeighbor(int delta) {
+        if (activeViewerItem == null) {
+            return null;
         }
         if (activeViewerFile != null) {
             List<FileOpsHelper.FileEntry> mediaFiles = new ArrayList<>();
@@ -1099,14 +1390,14 @@ public class MainActivity extends Activity {
                 }
             }
             if (mediaFiles.size() <= 1 || idx < 0) {
-                return;
+                return null;
             }
             int nextIdx = (idx + delta + mediaFiles.size()) % mediaFiles.size();
-            openFileInViewer(mediaFiles.get(nextIdx).file);
-            return;
+            File f = mediaFiles.get(nextIdx).file;
+            return new ViewerTarget(buildFileMediaItem(f), f);
         }
         if (displayedMedia.size() <= 1) {
-            return;
+            return null;
         }
         int idx = -1;
         for (int i = 0; i < displayedMedia.size(); i++) {
@@ -1116,36 +1407,178 @@ public class MainActivity extends Activity {
             }
         }
         if (idx < 0) {
-            return;
+            return null;
         }
         int nextIdx = (idx + delta + displayedMedia.size()) % displayedMedia.size();
-        openViewer(displayedMedia.get(nextIdx), null);
+        return new ViewerTarget(displayedMedia.get(nextIdx), null);
     }
 
-    private void openFileInViewer(File file) {
+    private void preloadViewerNeighbors() {
+        loadNeighborPreview(resolveViewerNeighbor(-1), viewerPrevPreview);
+        loadNeighborPreview(resolveViewerNeighbor(1), viewerNextPreview);
+    }
+
+    private void loadNeighborPreview(ViewerTarget target, ImageView previewView) {
+        previewView.animate().cancel();
+        previewView.setVisibility(View.INVISIBLE);
+        if (target == null || target.item == null) {
+            previewView.setTag(null);
+            previewView.setImageDrawable(null);
+            return;
+        }
+        if (target.item.isVideo) {
+            if (target.directFile == null) {
+                thumbLoader.loadThumbnail(this, target.item, previewView);
+            } else {
+                previewView.setTag(null);
+                previewView.setImageDrawable(null);
+            }
+        } else {
+            thumbLoader.loadFullImage(this, target.item.contentUri, previewView, 960);
+        }
+    }
+
+    private void onViewerSwipeDrag(View activeView, float dx) {
+        if (viewerAnimating) {
+            return;
+        }
+        activeView.animate().cancel();
+        viewerPrevPreview.animate().cancel();
+        viewerNextPreview.animate().cancel();
+
+        int w = viewerOverlay.getWidth() > 0
+                ? viewerOverlay.getWidth()
+                : getResources().getDisplayMetrics().widthPixels;
+        int delta = dx < 0 ? 1 : -1;
+        ViewerTarget neighbor = resolveViewerNeighbor(delta);
+        if (neighbor == null) {
+            activeView.setTranslationX(dx * 0.25f);
+            viewerPrevPreview.setVisibility(View.INVISIBLE);
+            viewerNextPreview.setVisibility(View.INVISIBLE);
+            return;
+        }
+        activeView.setTranslationX(dx);
+        if (dx < 0) {
+            viewerPrevPreview.setVisibility(View.INVISIBLE);
+            viewerNextPreview.setTranslationX(w + dx);
+            viewerNextPreview.setVisibility(View.VISIBLE);
+        } else {
+            viewerNextPreview.setVisibility(View.INVISIBLE);
+            viewerPrevPreview.setTranslationX(-w + dx);
+            viewerPrevPreview.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void onViewerSwipeRelease(final View activeView, float dx, float velocityX) {
+        if (viewerAnimating) {
+            return;
+        }
+        final int w = viewerOverlay.getWidth() > 0
+                ? viewerOverlay.getWidth()
+                : getResources().getDisplayMetrics().widthPixels;
+        final int delta = dx < 0 ? 1 : -1;
+        final ViewerTarget target = resolveViewerNeighbor(delta);
+        boolean opposingFlick = Math.abs(velocityX) > 600f && (dx * velocityX < 0f);
+        boolean commit = target != null && !opposingFlick
+                && (Math.abs(dx) > w * 0.24f || Math.abs(velocityX) > 450f);
+
+        if (commit) {
+            viewerAnimating = true;
+            float exitX = delta > 0 ? -w : w;
+            final ImageView incoming = delta > 0 ? viewerNextPreview : viewerPrevPreview;
+            incoming.setVisibility(View.VISIBLE);
+            incoming.animate().translationX(0f).setDuration(150).start();
+            activeView.animate().translationX(exitX).setDuration(150).withEndAction(new Runnable() {
+                @Override
+                public void run() {
+                    viewerAnimating = false;
+                    activeView.setTranslationX(0f);
+                    viewerPrevPreview.setTranslationX(-w);
+                    viewerNextPreview.setTranslationX(w);
+                    viewerPrevPreview.setVisibility(View.INVISIBLE);
+                    viewerNextPreview.setVisibility(View.INVISIBLE);
+                    if (viewerOverlay.getVisibility() == View.VISIBLE) {
+                        openViewer(target.item, target.directFile, false);
+                    }
+                }
+            }).start();
+        } else {
+            activeView.animate().translationX(0f).setDuration(140).start();
+            viewerPrevPreview.animate().translationX(-w).setDuration(140).withEndAction(new Runnable() {
+                @Override
+                public void run() {
+                    viewerPrevPreview.setVisibility(View.INVISIBLE);
+                }
+            }).start();
+            viewerNextPreview.animate().translationX(w).setDuration(140).withEndAction(new Runnable() {
+                @Override
+                public void run() {
+                    viewerNextPreview.setVisibility(View.INVISIBLE);
+                }
+            }).start();
+        }
+    }
+
+    private MediaIndexHelper.MediaItem buildFileMediaItem(File file) {
         Uri uri = FileShareProvider.uriForFile(file);
         String mime = FileOpsHelper.guessMimeType(file.getName());
         boolean isVid = MediaIndexHelper.isVideoFileName(file.getName());
         String album = file.getParentFile() != null ? file.getParentFile().getName() : "Files";
-        MediaIndexHelper.MediaItem item = new MediaIndexHelper.MediaItem(
+        return new MediaIndexHelper.MediaItem(
                 file.getAbsolutePath().hashCode(), uri, file.getName(), album, isVid,
                 file.length(), 0, 0, file.lastModified() / 1000L, 0L, mime);
-        openViewer(item, file);
+    }
+
+    private void openFileInViewer(File file) {
+        openViewer(buildFileMediaItem(file), file, true);
     }
 
     private void openViewer(MediaIndexHelper.MediaItem item, File directFile) {
+        openViewer(item, directFile, true);
+    }
+
+    private void openViewer(final MediaIndexHelper.MediaItem item, File directFile, boolean resetControls) {
         activeViewerItem = item;
         activeViewerFile = directFile;
+        if (resetControls) {
+            viewerControlsVisible = false;
+        }
+        viewerAnimating = false;
+        seekingVideo = false;
+        videoDurationMs = 0;
+        mainHandler.removeCallbacks(videoProgressTask);
+
+        viewerImageView.animate().cancel();
+        viewerVideoView.animate().cancel();
+        viewerImageView.setTranslationX(0f);
+        viewerVideoView.setTranslationX(0f);
 
         if (item.isVideo) {
             viewerImageView.setVisibility(View.GONE);
+            viewerImageView.setImageDrawable(null);
             viewerVideoView.setVisibility(View.VISIBLE);
+            videoSeekBar.setProgress(0);
+            videoSeekBar.setMax(1000);
+            videoTimeView.setText("0:00 / 0:00");
+            videoPlayPauseBtn.setText("PAUSE");
             viewerVideoView.setVideoURI(item.contentUri);
             viewerVideoView.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override
                 public void onPrepared(MediaPlayer mp) {
+                    if (viewerOverlay.getVisibility() != View.VISIBLE || activeViewerItem != item) {
+                        return;
+                    }
                     mp.setLooping(true);
+                    videoDurationMs = Math.max(0, mp.getDuration());
+                    if (videoDurationMs > 0) {
+                        videoSeekBar.setMax(videoDurationMs);
+                    }
                     viewerVideoView.start();
+                    updateVideoProgressUi();
+                    if (viewerVideoControls.getVisibility() == View.VISIBLE) {
+                        mainHandler.removeCallbacks(videoProgressTask);
+                        mainHandler.post(videoProgressTask);
+                    }
                 }
             });
             viewerVideoView.setOnErrorListener(new MediaPlayer.OnErrorListener() {
@@ -1165,10 +1598,33 @@ public class MainActivity extends Activity {
         }
         viewerOverlay.setVisibility(View.VISIBLE);
         syncFabs();
+        preloadViewerNeighbors();
     }
 
     private void closeViewer() {
+        mainHandler.removeCallbacks(videoProgressTask);
+        viewerAnimating = false;
+        seekingVideo = false;
+        videoDurationMs = 0;
+        viewerControlsVisible = false;
+
+        viewerImageView.animate().cancel();
+        viewerVideoView.animate().cancel();
+        viewerPrevPreview.animate().cancel();
+        viewerNextPreview.animate().cancel();
+        viewerImageView.setTranslationX(0f);
+        viewerVideoView.setTranslationX(0f);
+        viewerPrevPreview.setVisibility(View.INVISIBLE);
+        viewerNextPreview.setVisibility(View.INVISIBLE);
+        viewerPrevPreview.setTag(null);
+        viewerNextPreview.setTag(null);
+        viewerPrevPreview.setImageDrawable(null);
+        viewerNextPreview.setImageDrawable(null);
+        viewerImageView.setTag(null);
+        viewerImageView.setImageDrawable(null);
+
         viewerVideoView.stopPlayback();
+        viewerVideoControls.setVisibility(View.GONE);
         viewerOverlay.setVisibility(View.GONE);
         activeViewerItem = null;
         activeViewerFile = null;

@@ -129,7 +129,11 @@ public final class ThumbLoader {
     }
 
     public void loadFullImage(final Context ctx, final Uri uri, final ImageView target) {
-        final String key = "FULL:" + uri.toString();
+        loadFullImage(ctx, uri, target, 1600);
+    }
+
+    public void loadFullImage(final Context ctx, final Uri uri, final ImageView target, final int maxDim) {
+        final String key = "FULL:" + maxDim + ":" + uri.toString();
         target.setTag(key);
         target.setImageDrawable(null);
 
@@ -142,7 +146,7 @@ public final class ThumbLoader {
                 if (iv == null || !key.equals(iv.getTag())) {
                     return;
                 }
-                final Bitmap bmp = decodeSampledBitmap(resolver, uri, 1600);
+                final Bitmap bmp = decodeSampledBitmap(resolver, uri, maxDim);
                 if (bmp != null) {
                     mainHandler.post(new Runnable() {
                         @Override
