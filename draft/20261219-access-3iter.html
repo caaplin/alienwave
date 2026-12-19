@@ -427,16 +427,20 @@
     }
 
     .d1-faders {
-      width: 84px;
+      width: 86px;
       display: grid;
       grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 3px;
+      background: var(--s-bg);
       border-right: 3px solid var(--s-fg);
     }
 
     .v-fader {
       position: relative;
-      height: 234px;
+      height: 228px;
       background: var(--s-bg);
+      border: 1px solid var(--s-fg);
       cursor: ns-resize;
       overflow: hidden;
       display: flex;
@@ -445,10 +449,6 @@
       align-items: center;
       padding: 6px 0;
       touch-action: none;
-    }
-
-    .v-fader:first-child {
-      border-right: 2px solid var(--s-fg);
     }
 
     .v-fader-fill {
@@ -498,11 +498,20 @@
       flex-direction: column;
     }
 
-    .h-fader {
-      position: relative;
-      height: 42px;
+    .d2-faders {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 3px;
       background: var(--s-bg);
       border-bottom: 3px solid var(--s-fg);
+    }
+
+    .h-fader {
+      position: relative;
+      height: 38px;
+      background: var(--s-bg);
+      border: 1px solid var(--s-fg);
       cursor: ew-resize;
       overflow: hidden;
       display: flex;
@@ -594,6 +603,9 @@
       flex: 1;
       display: flex;
       flex-direction: column;
+      gap: 4px;
+      padding: 3px;
+      background: var(--s-bg);
       border-right: 3px solid var(--s-fg);
       min-width: 0;
     }
@@ -601,12 +613,7 @@
     .d3-bars .h-fader {
       flex: 1;
       height: auto;
-      border-bottom: none;
       padding: 0 8px;
-    }
-
-    .d3-bars .h-fader + .h-fader {
-      border-top: 2px solid var(--s-fg);
     }
 
     .d3-lock {
@@ -780,7 +787,7 @@
               <div class="d1-btns">
                 <button type="button" class="ico-btn tile-normal" data-act="power" title="Power"><img class="px-img" src="../icons/accessibility/power.png" alt="Power" /></button>
                 <button type="button" class="ico-btn tile-normal" data-act="shot" title="Screenshot"><img class="px-img" src="../icons/accessibility/screenshot.png" alt="Screenshot" /></button>
-                <button type="button" class="ico-btn tile-inv" data-act="lock" title="Lock Screen"><img class="px-img" src="../icons/accessibility/lock.png" alt="Lock" /></button>
+                <button type="button" class="ico-btn tile-normal" data-act="lock" title="Lock Screen"><img class="px-img" src="../icons/accessibility/lock.png" alt="Lock" /></button>
               </div>
             </div>
 
@@ -810,8 +817,8 @@
           <h3>Why It Works</h3>
           <ul>
             <li>Only <strong>176px wide × 240px tall</strong> — barely touches the screen while giving every single trigger a giant <strong>~86×78px</strong> hitbox.</li>
-            <li>Pure 3-icon right column: <code>POWER</code>, <code>SHOT</code>, inverted <strong><code>LOCK</code> (bottom-right)</strong>. Zero <code>$</code> noise — config lives inside the <code>Access</code> app.</li>
-            <li>Twin <strong>234px tall vertical faders</strong> act like hardware mixer bars. Drag straight up/down anywhere on the bar.</li>
+            <li>Pure 3-icon right column: <code>POWER</code>, <code>SHOT</code>, and <strong><code>LOCK</code> (bottom-right, normal colors)</strong>. Zero <code>$</code> noise — config lives inside the <code>Access</code> app.</li>
+            <li>Twin <strong>228px tall vertical faders</strong> separated by a crisp <strong>4px whitish gap</strong> (plus <code>3px</code> outer air and <code>1px</code> edge outline) so filled bars never merge into a solid black box.</li>
             <li>Icons rendered at crisp <strong>2× nearest-neighbor (48×48px)</strong>.</li>
           </ul>
         </div>
@@ -838,20 +845,22 @@
             <div class="scrim open"></div>
 
             <div class="dock dock-2 open">
-              <div class="h-fader" data-kind="vol">
-                <div class="h-fader-fill" style="width:60%"></div>
-                <span>VOL</span>
-                <span class="js-vol-pct">60%</span>
-              </div>
-              <div class="h-fader" data-kind="brt">
-                <div class="h-fader-fill" style="width:85%"></div>
-                <span>BRT</span>
-                <span class="js-brt-pct">85%</span>
+              <div class="d2-faders">
+                <div class="h-fader" data-kind="vol">
+                  <div class="h-fader-fill" style="width:60%"></div>
+                  <span>VOL</span>
+                  <span class="js-vol-pct">60%</span>
+                </div>
+                <div class="h-fader" data-kind="brt">
+                  <div class="h-fader-fill" style="width:85%"></div>
+                  <span>BRT</span>
+                  <span class="js-brt-pct">85%</span>
+                </div>
               </div>
               <div class="d2-grid">
                 <button type="button" class="ico-btn tile-normal" data-act="power" title="Power"><img class="px-img" src="../icons/accessibility/power.png" alt="Power" /></button>
                 <button type="button" class="ico-btn tile-normal" data-act="shot" title="Screenshot"><img class="px-img" src="../icons/accessibility/screenshot.png" alt="Screenshot" /></button>
-                <button type="button" class="ico-btn tile-inv" data-act="lock" title="Lock Screen"><img class="px-img" src="../icons/accessibility/lock.png" alt="Lock" /></button>
+                <button type="button" class="ico-btn tile-normal" data-act="lock" title="Lock Screen"><img class="px-img" src="../icons/accessibility/lock.png" alt="Lock" /></button>
               </div>
             </div>
 
@@ -882,7 +891,7 @@
           <ul>
             <li><strong>Shortest menu of all 3 — only 194px tall!</strong> Zero padding, zero dead gaps, shared <code>3px</code> borders.</li>
             <li>Two full-width <strong>42px thick horizontal scrub bars</strong> sit flush on top. Label and <code>%</code> sit directly inside using inverted contrast.</li>
-            <li>Single giant <strong>3-column icon rail</strong> below: <code>POWER</code> | <code>SHOT</code> | inverted <strong><code>LOCK</code> (bottom-right)</strong> with huge <code>52px</code> pixel art inside <code>82×104px</code> hit targets.</li>
+            <li>Single giant <strong>3-column icon rail</strong> below: <code>POWER</code> | <code>SHOT</code> | <strong><code>LOCK</code> (bottom-right, normal colors)</strong> with huge <code>52px</code> pixel art inside <code>82×104px</code> hit targets.</li>
             <li>Removing <code>$</code> eliminated an entire row — leaves maximum screen clear above your thumb.</li>
           </ul>
         </div>

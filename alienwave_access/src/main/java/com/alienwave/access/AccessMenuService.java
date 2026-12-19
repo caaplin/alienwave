@@ -86,35 +86,57 @@ public class AccessMenuService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        ensureInitialized();
+    }
+
+    @Override
+    public void onRebind(Intent intent) {
+        super.onRebind(intent);
+        ensureInitialized();
+    }
+
+    private void ensureInitialized() {
         activeInstance = new WeakReference<>(this);
-        prefs = getSharedPreferences(AccessPrefsHelper.PREFS, MODE_PRIVATE);
+        if (prefs == null) {
+            prefs = getSharedPreferences(AccessPrefsHelper.PREFS, MODE_PRIVATE);
+        }
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
 
         if (!receiverRegistered) {
             IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-            if (Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                registerReceiver(screenOffReceiver, filter);
+            try {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                } else {
+                    registerReceiver(screenOffReceiver, filter);
+                }
+                receiverRegistered = true;
+            } catch (RuntimeException ignored) {
             }
-            receiverRegistered = true;
         }
 
-        AccessibilityButtonController controller = getAccessibilityButtonController();
-        if (controller != null) {
-            buttonCallback = new AccessibilityButtonController.AccessibilityButtonCallback() {
-                @Override
-                public void onClicked(AccessibilityButtonController c) {
-                    if (overlayAttached) {
-                        hideOverlay();
-                    } else {
-                        showMenu();
+        if (buttonCallback == null) {
+            AccessibilityButtonController controller = getAccessibilityButtonController();
+            if (controller != null) {
+                buttonCallback = new AccessibilityButtonController.AccessibilityButtonCallback() {
+                    @Override
+                    public void onClicked(AccessibilityButtonController c) {
+                        if (isOverlayActuallyAttached()) {
+                            hideOverlay();
+                        } else {
+                            overlayAttached = false;
+                            showMenu();
+                        }
                     }
-                }
-            };
-            controller.registerAccessibilityButtonCallback(buttonCallback, mainHandler);
+                };
+                controller.registerAccessibilityButtonCallback(buttonCallback, mainHandler);
+            }
         }
+    }
+
+    private boolean isOverlayActuallyAttached() {
+        return overlayAttached && overlayRoot != null && overlayRoot.isAttachedToWindow();
     }
 
     @Override
@@ -129,7 +151,7 @@ public class AccessMenuService extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent intent) {
         cleanup();
-        return super.onUnbind(intent);
+        return true;
     }
 
     @Override
@@ -180,9 +202,13 @@ public class AccessMenuService extends AccessibilityService {
 
     private void showMenu() {
         if (windowManager == null) {
+            windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        }
+        if (windowManager == null) {
             return;
         }
-        if (overlayRoot == null) {
+        if (overlayRoot == null || (overlayAttached && !overlayRoot.isAttachedToWindow())) {
+            overlayAttached = false;
             overlayRoot = new FrameLayout(this);
             overlayRoot.setBackgroundColor(Color.argb(56, 0, 0, 0));
             overlayRoot.setOnClickListener(new View.OnClickListener() {
@@ -197,7 +223,8 @@ public class AccessMenuService extends AccessibilityService {
         AccessUi.Palette p = new AccessUi.Palette(isInverted());
         overlayRoot.addView(buildMonolithSlab(p, isInverted()));
 
-        if (!overlayAttached) {
+        if (!isOverlayActuallyAttached()) {
+            overlayAttached = false;
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -210,6 +237,8 @@ public class AccessMenuService extends AccessibilityService {
                 windowManager.addView(overlayRoot, params);
                 overlayAttached = true;
             } catch (Exception e) {
+                overlayAttached = false;
+                overlayRoot = null;
                 toast("Unable to show overlay");
             }
         }
@@ -227,8 +256,9 @@ public class AccessMenuService extends AccessibilityService {
 
     private LinearLayout buildMonolithSlab(final AccessUi.Palette p, boolean inverted) {
         int borderW = AccessUi.dp(this, 3);
-        int innerDivW = AccessUi.dp(this, 2);
-        int slabW = AccessUi.dp(this, 176);
+        int faderPad = AccessUi.dp(this, 3);
+        int faderGapW = AccessUi.dp(this, 4);
+        int slabW = AccessUi.dp(this, 178);
         int slabH = AccessUi.dp(this, 240);
 
         LinearLayout outer = new LinearLayout(this);
@@ -243,11 +273,13 @@ public class AccessMenuService extends AccessibilityService {
         outerLp.bottomMargin = AccessUi.dp(this, 56);
         outer.setLayoutParams(outerLp);
 
-        // Left half: Twin full-height vertical faders (VOL | BRT)
+        // Left half: Twin full-height vertical faders (VOL | BRT) with crisp whitish gap
         LinearLayout faderCol = new LinearLayout(this);
         faderCol.setOrientation(LinearLayout.HORIZONTAL);
+        faderCol.setBackgroundColor(p.bg);
+        faderCol.setPadding(faderPad, faderPad, faderPad, faderPad);
         faderCol.setLayoutParams(new LinearLayout.LayoutParams(
-                AccessUi.dp(this, 82), LinearLayout.LayoutParams.MATCH_PARENT));
+                AccessUi.dp(this, 86), LinearLayout.LayoutParams.MATCH_PARENT));
 
         final String streamName = getVolStreamName();
         final int streamType = AccessPrefsHelper.streamTypeForName(streamName);
@@ -270,7 +302,7 @@ public class AccessMenuService extends AccessibilityService {
                     audioManager.setStreamVolume(streamType, value, flags);
                     int actual = audioManager.getStreamVolume(streamType);
                     volFader.setValue(actual, AccessPrefsHelper.volumeToPercent(actual, maxVol) + "%");
-                } catch (SecurityException e) {
+                } catch (RuntimeException e) {
                     toast("Volume blocked by Do Not Disturb");
                 }
             }
@@ -278,8 +310,8 @@ public class AccessMenuService extends AccessibilityService {
         faderCol.addView(volFader);
 
         View faderGap = new View(this);
-        faderGap.setBackgroundColor(p.fg);
-        faderGap.setLayoutParams(new LinearLayout.LayoutParams(innerDivW, LinearLayout.LayoutParams.MATCH_PARENT));
+        faderGap.setBackgroundColor(p.bg);
+        faderGap.setLayoutParams(new LinearLayout.LayoutParams(faderGapW, LinearLayout.LayoutParams.MATCH_PARENT));
         faderCol.addView(faderGap);
 
         int rawBrt = 180;
@@ -312,7 +344,7 @@ public class AccessMenuService extends AccessibilityService {
                             Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
                     Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, raw);
                     brtFader.setValue(clampedPct, clampedPct + "%");
-                } catch (SecurityException e) {
+                } catch (RuntimeException e) {
                     toast("Brightness permission required");
                 }
             }
@@ -434,7 +466,9 @@ public class AccessMenuService extends AccessibilityService {
             mainHandler.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT);
+                    if (activeInstance.get() == AccessMenuService.this) {
+                        performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT);
+                    }
                 }
             }, 140);
         } else {

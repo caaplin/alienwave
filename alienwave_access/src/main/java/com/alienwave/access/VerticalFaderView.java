@@ -19,6 +19,7 @@ final class VerticalFaderView extends View {
     }
 
     private final Paint fillPaint = new Paint();
+    private final Paint borderPaint = new Paint();
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private String label = "";
@@ -37,6 +38,8 @@ final class VerticalFaderView extends View {
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTextSize(TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_SP, 9.5f, context.getResources().getDisplayMetrics()));
+        borderPaint.setStyle(Paint.Style.STROKE);
+        borderPaint.setStrokeWidth(Math.max(1f, AccessUi.dp(context, 1)));
     }
 
     void configure(String label, int minValue, int maxValue, int value,
@@ -93,6 +96,11 @@ final class VerticalFaderView extends View {
         canvas.drawText(valueText, cx, topY, textPaint);
         canvas.drawText(label, cx, botY, textPaint);
         canvas.restore();
+
+        // Crisp 1dp outline so bar stays defined at both 0% and 100%
+        borderPaint.setColor(fgColor);
+        float inset = borderPaint.getStrokeWidth() * 0.5f;
+        canvas.drawRect(inset, inset, w - inset, h - inset, borderPaint);
     }
 
     @Override

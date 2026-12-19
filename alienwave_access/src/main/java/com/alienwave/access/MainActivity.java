@@ -146,6 +146,21 @@ public class MainActivity extends Activity {
         writePermBtn = (Button) card3.getChildAt(card3.getChildCount() - 1);
         rootColumn.addView(card3);
 
+        rootColumn.addView(buildStepCard(
+                "4 · KEEP SERVICE ALIVE (RECOMMENDED)",
+                "If Android stops the menu after idle time, set Access battery usage to Unrestricted so OEM cleaners do not kill it.",
+                "OPEN BATTERY SETTINGS",
+                false,
+                p,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        launchIntent(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                                "Battery settings unavailable");
+                    }
+                },
+                gap));
+
         rootColumn.addView(buildSettingsCard(p, gap));
 
         testBtn = AccessUi.actionButton(this, "TEST BOTTOM-RIGHT MENU", true, p);
