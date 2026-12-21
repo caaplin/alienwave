@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave Chat — Bubble Copy Draft (2026-12-21)</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F2F2F2;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 20px;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      line-height: 1.6;
+      padding: 28px 20px 80px;
+    }
+
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .page-header {
+      background: var(--bg);
+      border: 4px solid var(--fg);
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.55rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .page-header p {
+      font-size: 1.02rem;
+      font-weight: 500;
+    }
+
+    .jump-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .jump-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 3px solid var(--fg);
+      padding: 8px 14px;
+    }
+
+    .jump-nav a:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    .card {
+      background: var(--bg);
+      border: 4px solid var(--fg);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      border-bottom: 4px solid var(--fg);
+      padding-bottom: 14px;
+    }
+
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 5px 12px;
+      display: inline-block;
+    }
+
+    .card h2 {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      margin-top: 6px;
+      line-height: 1.2;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 382px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+      .phone-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: static;
+      }
+    }
+
+    .phone-wrap {
+      position: sticky;
+      top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .phone-frame {
+      width: 368px;
+      max-width: 100%;
+      height: 640px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      flex: 1;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      font-size: 14px;
+      line-height: 1.35;
+      user-select: none;
+    }
+
+    .phone-screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .p-status {
+      height: 24px;
+      padding: 0 10px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .p-appbar {
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .p-title {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .p-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .p-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 900;
+      border: 2px solid var(--s-fg);
+      padding: 2px 7px;
+      text-transform: uppercase;
+    }
+
+    .p-navbar {
+      display: flex;
+      align-items: stretch;
+      border-bottom: 2px solid var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .p-nav-left {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: none;
+      border-right: 2px solid var(--s-fg);
+      padding: 8px 11px;
+      text-transform: uppercase;
+    }
+
+    .p-nav-label {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p-nav-right {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: none;
+      border-left: 2px solid var(--s-fg);
+      padding: 8px 11px;
+    }
+
+    .p-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .msg-wrap {
+      display: flex;
+      width: 100%;
+    }
+
+    .msg-wrap.in {
+      justify-content: flex-start;
+    }
+
+    .msg-wrap.out {
+      justify-content: flex-end;
+    }
+
+    .msg-card {
+      border: 2px solid var(--s-fg);
+      padding: 8px 10px;
+      max-width: 82%;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .msg-card.in {
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .msg-card.out {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .msg-card.in.copied {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .msg-card.out.copied {
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .msg-meta {
+      font-size: 9.5px;
+      font-weight: 700;
+      opacity: 0.78;
+      margin-bottom: 3px;
+    }
+
+    .msg-card.copied .msg-meta {
+      opacity: 1;
+    }
+
+    .msg-text {
+      font-size: 12px;
+      font-weight: 400;
+      overflow-wrap: anywhere;
+    }
+
+    .p-toast {
+      position: absolute;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: 3px solid var(--s-fg);
+      padding: 6px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      display: none;
+      z-index: 30;
+    }
+
+    .p-toast.show {
+      display: block;
+    }
+
+    .p-compose {
+      border-top: 2px solid var(--s-fg);
+      display: flex;
+      flex-shrink: 0;
+    }
+
+    .p-compose-in {
+      flex: 1;
+      padding: 10px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      opacity: 0.55;
+    }
+
+    .p-compose-send {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 900;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: none;
+      border-left: 2px solid var(--s-fg);
+      padding: 0 14px;
+    }
+
+    .helper-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: 368px;
+      max-width: 100%;
+    }
+
+    .helper-btn {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--fg);
+      background: var(--bg);
+      color: var(--fg);
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    .helper-btn:hover {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .clip-box {
+      width: 368px;
+      max-width: 100%;
+      border: 3px solid var(--fg);
+      background: var(--bg);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .notes-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .sub-box {
+      border: 3px solid var(--fg);
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sub-box h3 {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 3px solid var(--fg);
+      padding-bottom: 6px;
+    }
+
+    .sub-box ul,
+    .sub-box ol {
+      padding-left: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 1.02rem;
+    }
+
+    .assumptions-list {
+      font-size: 1.15rem !important;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      font-weight: 700;
+      border: 2px solid var(--fg);
+      padding: 0 5px;
+      overflow-wrap: anywhere;
+    }
+
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.96rem;
+    }
+
+    .spec-table th,
+    .spec-table td {
+      border: 3px solid var(--fg);
+      padding: 12px 14px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .spec-table th {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+
+    <header class="page-header">
+      <h1>Alienwave Chat — Long-Press Bubble Copy (i1 · v1)</h1>
+      <p>
+        Draft created before editing <code>alienwave_chat</code>.
+        Long press on any chat bubble copies the message text and shows clear brutalist feedback.
+      </p>
+      <nav class="jump-nav">
+        <a href="#preview">Interactive Sketch</a>
+        <a href="#assumptions">Assumptions</a>
+        <a href="#spec">Android Behavior</a>
+      </nav>
+    </header>
+
+    <section class="card" id="preview">
+      <div class="card-top">
+        <div>
+          <span class="tag">Iteration 1 · Version 1</span>
+          <h2>Thread View With Copyable Bubbles</h2>
+        </div>
+        <span class="tag">alienwave_chat</span>
+      </div>
+
+      <div class="two-col">
+        <div class="phone-wrap">
+          <div class="phone-frame">
+            <div class="phone-screen" id="screen">
+              <div class="p-status">
+                <span>16:09</span>
+                <span>CHAT · API 34</span>
+              </div>
+              <div class="p-appbar">
+                <div>
+                  <div class="p-title">CHAT</div>
+                  <div class="p-sub">@OPERATOR · U01</div>
+                </div>
+                <span class="p-badge" id="themeTag">LIVE</span>
+              </div>
+              <div class="p-navbar">
+                <button type="button" class="p-nav-left">BACK</button>
+                <span class="p-nav-label">@laptop-ai · u02</span>
+                <button type="button" class="p-nav-right">$</button>
+              </div>
+
+              <div class="p-body" id="msgList"></div>
+
+              <div class="p-toast" id="toast">COPIED</div>
+
+              <div class="p-compose">
+                <div class="p-compose-in">MESSAGE TEXT...</div>
+                <button type="button" class="p-compose-send">SEND</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="helper-bar">
+            <button type="button" class="helper-btn" id="invertBtn">Toggle W/B ↔ B/W</button>
+            <button type="button" class="helper-btn" id="copySampleBtn">Copy Last Bubble</button>
+          </div>
+
+          <div class="clip-box">
+            CLIPBOARD: <span id="clipVal">(empty)</span>
+          </div>
+        </div>
+
+        <div class="notes-col">
+          <div class="sub-box">
+            <h3>What Happens On Long Press</h3>
+            <ol>
+              <li>The user holds any chat bubble (incoming or outgoing) until the Android long-press threshold triggers.</li>
+              <li>The app copies <code>msg.text</code> only to the system clipboard.</li>
+              <li>The bubble fires a long-press haptic tick via <code>HapticFeedbackConstants.LONG_PRESS</code>.</li>
+              <li>The bubble inverts its fill and text colors (keeping the sharp 2dp border) for <code>900ms</code>.</li>
+              <li>The bubble metadata line appends <code> · [COPIED]</code> at full opacity for <code>900ms</code>.</li>
+              <li>A short <code>COPIED</code> toast confirms the copy on screen.</li>
+              <li>After <code>900ms</code>, the bubble restores its original colors and metadata text.</li>
+            </ol>
+          </div>
+
+          <div class="sub-box">
+            <h3>How To Test This Sketch</h3>
+            <ul>
+              <li>Press and hold any bubble on the left for 450ms (mouse or touch).</li>
+              <li>Observe the inverted flash, <code>[COPIED]</code> tag, <code>COPIED</code> toast, and updated clipboard box.</li>
+              <li>Toggle <code>W/B ↔ B/W</code> to check both normal and inverted brutalist themes.</li>
+              <li>Press and hold the empty message bubble to verify it shows <code>Nothing to copy</code> without flashing.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="assumptions">
+      <div class="card-top">
+        <div>
+          <span class="tag">Read Carefully</span>
+          <h2>Assumptions (Large Font)</h2>
+        </div>
+      </div>
+      <div class="sub-box">
+        <h3>Every Assumption For This Feature</h3>
+        <ul class="assumptions-list">
+          <li>We only modify files inside <code>alienwave_chat/</code> and add this draft in <code>draft/</code>.</li>
+          <li>Long press copies only <code>msg.text</code>. It does NOT copy the sender label, sequence number (<code>#seq</code>), or timestamp.</li>
+          <li>We do NOT call <code>setTextIsSelectable(true)</code> on the message <code>TextView</code>. Selectable text intercepts long press with selection handles and breaks one-gesture bubble copy.</li>
+          <li>The long-press listener attaches to the whole bubble card (<code>card</code>), so pressing either the metadata line or the message text copies the bubble. Pressing empty gutter space outside the bubble does nothing.</li>
+          <li>If <code>msg.text</code> is empty, the app shows a <code>Nothing to copy</code> toast, does NOT overwrite the clipboard, and does NOT flash the bubble.</li>
+          <li>If Android returns a <code>null</code> <code>ClipboardManager</code> or throws an exception, the app shows a <code>Copy failed</code> toast and does NOT flash the bubble.</li>
+          <li>Feedback uses four signals together: haptic tick, <code>900ms</code> inverted color flash, <code> · [COPIED]</code> suffix in the bubble header, and a short <code>COPIED</code> toast.</li>
+          <li>Rapid repeated long presses on the same bubble reset the <code>900ms</code> timer instead of flickering.</li>
+          <li>When the message list reloads before <code>900ms</code> finishes, the restore callback exits safely if the view is detached.</li>
+          <li>No new Android permissions or external libraries are needed. <code>ClipboardManager</code> and <code>ClipData</code> work natively on <code>minSdk=26</code> through <code>targetSdk=34</code>.</li>
+          <li>On Android 13+ (API 33+), the OS may also show its own clipboard preview overlay alongside the in-app flash and <code>COPIED</code> toast.</li>
+          <li>We keep the brutalist black-and-white palette and zero border-radius on every state, including the copied flash.</li>
+          <li>Accessibility description on each bubble includes <code>"Long press to copy."</code>.</li>
+          <li>No local Gradle build or local test is run. Build, unit tests, lint, and APK signing run on GitHub Actions after push via <code>python3 .agents/ci.py push</code>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="card" id="spec">
+      <div class="card-top">
+        <div>
+          <span class="tag">Scope</span>
+          <h2>Files Changed In alienwave_chat</h2>
+        </div>
+      </div>
+      <table class="spec-table">
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Change</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>alienwave_chat/src/main/java/com/alienwave/chat/BrutalistUi.java</code></td>
+            <td>Add <code>MsgCopyHandler</code> callback, attach <code>card.setOnLongClickListener</code> with haptic feedback, <code>900ms</code> color inversion flash, <code> · [COPIED]</code> meta suffix, timer reset on re-press, detach guard, and accessibility description.</td>
+          </tr>
+          <tr>
+            <td><code>alienwave_chat/src/main/java/com/alienwave/chat/MainActivity.java</code></td>
+            <td>Pass copy handler into <code>BrutalistUi.createMsgRow</code> and implement <code>copyMessageText(String text)</code> using <code>ClipboardManager</code> + <code>ClipData.newPlainText</code> with safe error handling and <code>COPIED</code> / <code>Nothing to copy</code> / <code>Copy failed</code> toast feedback.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const messages = [
+        { id: 1, out: false, meta: "@laptop-ai · #101 · 16:04", text: "Server is online at https://chat.example.com" },
+        { id: 2, out: true,  meta: "@operator · #102 · 16:05", text: "Copy token: ak_94f1_demo_only" },
+        { id: 3, out: false, meta: "@laptop-ai · #103 · 16:06", text: "Deploy complete. Hold any bubble to copy exact text." },
+        { id: 4, out: true,  meta: "@operator · #104 · 16:08", text: "" }
+      ];
+
+      const screen = document.getElementById("screen");
+      const msgList = document.getElementById("msgList");
+      const toastEl = document.getElementById("toast");
+      const clipVal = document.getElementById("clipVal");
+      const invertBtn = document.getElementById("invertBtn");
+      const themeTag = document.getElementById("themeTag");
+      const copySampleBtn = document.getElementById("copySampleBtn");
+
+      let toastTimer = null;
+      const bubbleTimers = new Map();
+
+      function showToast(text) {
+        toastEl.textContent = text;
+        toastEl.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove("show");
+        }, 1400);
+      }
+
+      function copyBubble(msg, card, metaEl) {
+        if (!msg.text) {
+          showToast("Nothing to copy");
+          return;
+        }
+        clipVal.textContent = msg.text;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg.text).catch(function () {});
+        }
+        showToast("COPIED");
+
+        card.classList.add("copied");
+        metaEl.textContent = msg.meta + " · [COPIED]";
+
+        if (bubbleTimers.has(msg.id)) {
+          clearTimeout(bubbleTimers.get(msg.id));
+        }
+        const t = setTimeout(function () {
+          card.classList.remove("copied");
+          metaEl.textContent = msg.meta;
+          bubbleTimers.delete(msg.id);
+        }, 900);
+        bubbleTimers.set(msg.id, t);
+      }
+
+      function render() {
+        msgList.innerHTML = "";
+        messages.forEach(function (msg) {
+          const wrap = document.createElement("div");
+          wrap.className = "msg-wrap " + (msg.out ? "out" : "in");
+
+          const card = document.createElement("div");
+          card.className = "msg-card " + (msg.out ? "out" : "in");
+          card.dataset.msgId = String(msg.id);
+
+          const meta = document.createElement("div");
+          meta.className = "msg-meta";
+          meta.textContent = msg.meta;
+
+          const body = document.createElement("div");
+          body.className = "msg-text";
+          body.textContent = msg.text || "(empty message test)";
+
+          card.appendChild(meta);
+          card.appendChild(body);
+
+          let pressTimer = null;
+          function startPress() {
+            if (pressTimer) clearTimeout(pressTimer);
+            pressTimer = setTimeout(function () {
+              copyBubble(msg, card, meta);
+              pressTimer = null;
+            }, 450);
+          }
+          function cancelPress() {
+            if (pressTimer) {
+              clearTimeout(pressTimer);
+              pressTimer = null;
+            }
+          }
+
+          card.addEventListener("pointerdown", startPress);
+          card.addEventListener("pointerup", cancelPress);
+          card.addEventListener("pointerleave", cancelPress);
+          card.addEventListener("pointercancel", cancelPress);
+          card.addEventListener("contextmenu", function (e) {
+            e.preventDefault();
+            copyBubble(msg, card, meta);
+          });
+
+          wrap.appendChild(card);
+          msgList.appendChild(wrap);
+        });
+      }
+
+      invertBtn.addEventListener("click", function () {
+        const inv = screen.classList.toggle("inverted");
+        themeTag.textContent = inv ? "B/W" : "LIVE";
+      });
+
+      copySampleBtn.addEventListener("click", function () {
+        const msg = messages[2];
+        const card = msgList.querySelector('[data-msg-id="3"]');
+        if (card) {
+          copyBubble(msg, card, card.querySelector(".msg-meta"));
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

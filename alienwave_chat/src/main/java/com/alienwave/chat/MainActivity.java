@@ -2,6 +2,9 @@ package com.alienwave.chat;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -593,7 +596,12 @@ public class MainActivity extends Activity implements ChatService.EventListener 
                 for (ChatModel.ChatMsg m : threadMessages) {
                     String who = m.outgoing ? ("@" + (myUsername.isEmpty() ? "ME" : myUsername)) : ("@" + activePeer.username);
                     String tStr = hmFmt.format(new Date(m.tsSec * 1000L));
-                    bodyList.addView(BrutalistUi.createMsgRow(this, m, who, tStr, p));
+                    bodyList.addView(BrutalistUi.createMsgRow(this, m, who, tStr, p, new BrutalistUi.MsgCopyHandler() {
+                        @Override
+                        public boolean copyText(String text) {
+                            return copyMessageText(text);
+                        }
+                    }));
                 }
                 bodyScroll.post(new Runnable() {
                     @Override
@@ -1336,6 +1344,26 @@ public class MainActivity extends Activity implements ChatService.EventListener 
         lp.topMargin = BrutalistUi.dp(this, 6);
         et.setLayoutParams(lp);
         return et;
+    }
+
+    private boolean copyMessageText(String text) {
+        if (text == null || text.isEmpty()) {
+            toast("Nothing to copy");
+            return false;
+        }
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null) {
+                toast("Copy failed");
+                return false;
+            }
+            cm.setPrimaryClip(ClipData.newPlainText("chat_message", text));
+            toast("COPIED");
+            return true;
+        } catch (Exception e) {
+            toast("Copy failed");
+            return false;
+        }
     }
 
     private void toast(String msg) {

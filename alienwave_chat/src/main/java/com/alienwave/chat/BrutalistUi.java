@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -174,32 +175,86 @@ public final class BrutalistUi {
         return card;
     }
 
-    public static LinearLayout createMsgRow(Context ctx, ChatModel.ChatMsg msg,
-                                            String senderLabel, String timeLabel, Palette p) {
+    public interface MsgCopyHandler {
+        boolean copyText(String text);
+    }
+
+    public static LinearLayout createMsgRow(final Context ctx, final ChatModel.ChatMsg msg,
+                                            String senderLabel, String timeLabel, final Palette p,
+                                            final MsgCopyHandler copyHandler) {
         LinearLayout wrap = new LinearLayout(ctx);
         wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.setGravity(msg.outgoing ? Gravity.END : Gravity.START);
         wrap.setPadding(0, dp(ctx, 4), 0, dp(ctx, 4));
 
-        LinearLayout card = new LinearLayout(ctx);
+        final LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
-        int bg = msg.outgoing ? p.invBg : p.bg;
-        int fg = msg.outgoing ? p.invFg : p.fg;
-        card.setBackground(box(bg, p.fg, dp(ctx, 2)));
+        final int normalBg = msg.outgoing ? p.invBg : p.bg;
+        final int normalFg = msg.outgoing ? p.invFg : p.fg;
+        final int flashBg = msg.outgoing ? p.bg : p.invBg;
+        final int flashFg = msg.outgoing ? p.fg : p.invFg;
+        final int strokePx = dp(ctx, 2);
+        card.setBackground(box(normalBg, p.fg, strokePx));
         card.setPadding(dp(ctx, 10), dp(ctx, 8), dp(ctx, 10), dp(ctx, 8));
         int maxW = Math.round(ctx.getResources().getDisplayMetrics().widthPixels * 0.82f);
         LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         card.setLayoutParams(cLp);
 
-        TextView meta = monoText(ctx, senderLabel + " · #" + msg.seq + " · " + timeLabel, 9.5f, true, fg);
+        final String normalMeta = senderLabel + " · #" + msg.seq + " · " + timeLabel;
+        final TextView meta = monoText(ctx, normalMeta, 9.5f, true, normalFg);
         meta.setAlpha(0.78f);
         card.addView(meta);
 
-        TextView body = monoText(ctx, msg.text, 12f, false, fg);
+        final TextView body = monoText(ctx, msg.text, 12f, false, normalFg);
         body.setMaxWidth(maxW);
         body.setPadding(0, dp(ctx, 3), 0, 0);
         card.addView(body);
+
+        if (copyHandler != null) {
+            card.setLongClickable(true);
+            card.setContentDescription(senderLabel + ": " + msg.text + ". Long press to copy.");
+            final Runnable restoreTask = new Runnable() {
+                @Override
+                public void run() {
+                    if (!card.isAttachedToWindow()) {
+                        return;
+                    }
+                    card.setBackground(box(normalBg, p.fg, strokePx));
+                    meta.setText(normalMeta);
+                    meta.setTextColor(normalFg);
+                    meta.setAlpha(0.78f);
+                    body.setTextColor(normalFg);
+                }
+            };
+            card.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    if (!copyHandler.copyText(msg.text)) {
+                        return true;
+                    }
+                    v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    card.setBackground(box(flashBg, p.fg, strokePx));
+                    meta.setText(normalMeta + " · [COPIED]");
+                    meta.setTextColor(flashFg);
+                    meta.setAlpha(1f);
+                    body.setTextColor(flashFg);
+                    card.removeCallbacks(restoreTask);
+                    card.postDelayed(restoreTask, 900L);
+                    return true;
+                }
+            });
+            card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    card.removeCallbacks(restoreTask);
+                }
+            });
+        }
 
         wrap.addView(card);
         return wrap;
