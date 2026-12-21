@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alienwave Store — Draft (i1 · v1)</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --fg: #000000;
+      --inv-bg: #000000;
+      --inv-fg: #FFFFFF;
+      --grid-bg: #F2F2F2;
+      --font-body: "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 20px;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--grid-bg);
+      color: var(--fg);
+      line-height: 1.6;
+      padding: 28px 20px 80px;
+    }
+
+    .page {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* HEADER */
+    .page-header {
+      background: var(--bg);
+      border: 4px solid var(--fg);
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-icon {
+      width: 56px;
+      height: 56px;
+      border: 3px solid var(--fg);
+      background: #FFFFFF;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      flex-shrink: 0;
+    }
+
+    .page-header h1 {
+      font-family: var(--font-mono);
+      font-size: 1.6rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 1.15;
+    }
+
+    .page-header p {
+      font-size: 1.02rem;
+    }
+
+    .jump-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .jump-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      text-decoration: none;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      border: 3px solid var(--fg);
+      padding: 8px 14px;
+    }
+
+    .jump-nav a:hover {
+      background: var(--bg);
+      color: var(--fg);
+    }
+
+    /* CARDS */
+    .card {
+      background: var(--bg);
+      border: 4px solid var(--fg);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      border-bottom: 4px solid var(--fg);
+      padding-bottom: 14px;
+    }
+
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      padding: 5px 12px;
+      display: inline-block;
+    }
+
+    .tag.outline {
+      background: var(--bg);
+      color: var(--fg);
+      border: 3px solid var(--fg);
+    }
+
+    .card h2 {
+      font-family: var(--font-mono);
+      font-size: 1.38rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      margin-top: 6px;
+      line-height: 1.2;
+    }
+
+    /* TWO-COLUMN PHONE LAYOUT */
+    .two-col {
+      display: grid;
+      grid-template-columns: 386px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+      .phone-wrap {
+        align-items: center;
+        position: static;
+      }
+    }
+
+    .phone-wrap {
+      position: sticky;
+      top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .phone-frame {
+      width: 372px;
+      max-width: 100%;
+      height: 676px;
+      background: #000000;
+      border: 4px solid #000000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen {
+      --s-bg: #FFFFFF;
+      --s-fg: #000000;
+      --s-inv-bg: #000000;
+      --s-inv-fg: #FFFFFF;
+      flex: 1;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border: 2px solid var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      font-size: 13px;
+      line-height: 1.35;
+      font-family: var(--font-mono);
+    }
+
+    .phone-screen.inverted {
+      --s-bg: #000000;
+      --s-fg: #FFFFFF;
+      --s-inv-bg: #FFFFFF;
+      --s-inv-fg: #000000;
+    }
+
+    .p-status {
+      height: 24px;
+      padding: 0 10px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .p-appbar {
+      padding: 9px 11px;
+      border-bottom: 2px solid var(--s-fg);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+
+    .p-appicon {
+      width: 34px;
+      height: 34px;
+      border: 2px solid var(--s-fg);
+      background: #FFFFFF;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      flex-shrink: 0;
+    }
+
+    .p-apptext {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .p-title {
+      font-size: 15px;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 1.1;
+    }
+
+    .p-sub {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .p-badge {
+      font-size: 9.5px;
+      font-weight: 900;
+      border: 2px solid var(--s-fg);
+      padding: 2px 6px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    /* ACTION BAR */
+    .p-actionbar {
+      display: flex;
+      align-items: stretch;
+      border-bottom: 2px solid var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .p-act-btn {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: none;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      padding: 8px 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .p-act-btn.light {
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-left: 2px solid var(--s-fg);
+    }
+
+    .p-act-mid {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      font-size: 10px;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-left: 2px solid var(--s-fg);
+    }
+
+    /* FILTER TABS */
+    .p-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 2px solid var(--s-fg);
+      flex-shrink: 0;
+    }
+
+    .p-tab {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: none;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 7px 2px;
+      cursor: pointer;
+    }
+
+    .p-tab + .p-tab {
+      border-left: 2px solid var(--s-fg);
+    }
+
+    .p-tab.active {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* SCROLL LIST */
+    .p-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px;
+      padding-bottom: 66px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .app-row {
+      border: 2px solid var(--s-fg);
+      padding: 8px;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .app-row-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .row-icon {
+      width: 32px;
+      height: 32px;
+      border: 2px solid var(--s-fg);
+      background: #FFFFFF;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      flex-shrink: 0;
+    }
+
+    .row-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .row-name {
+      font-size: 11.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-ver {
+      font-size: 9.5px;
+      font-weight: 700;
+      opacity: 0.85;
+    }
+
+    .row-btn {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      padding: 5px 8px;
+      cursor: pointer;
+      flex-shrink: 0;
+      background: var(--s-bg);
+      color: var(--s-fg);
+    }
+
+    .row-btn.solid {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .row-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 8.8px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-top: 1px solid var(--s-fg);
+      padding-top: 4px;
+    }
+
+    .patch-pill {
+      border: 1px solid var(--s-fg);
+      padding: 1px 4px;
+      font-size: 8.5px;
+      font-weight: 900;
+    }
+
+    .patch-pill.delta {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    .prog-bar {
+      height: 8px;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      width: 100%;
+    }
+
+    .prog-fill {
+      height: 100%;
+      background: var(--s-inv-bg);
+      width: 0%;
+      transition: width 0.16s linear;
+    }
+
+    .prog-label {
+      font-size: 9px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    /* FAB */
+    .p-fab {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 44px;
+      height: 44px;
+      border: 3px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+      z-index: 20;
+    }
+
+    .p-fab.hidden {
+      display: none;
+    }
+
+    /* TOAST */
+    .p-toast {
+      position: absolute;
+      top: 28px;
+      left: 8px;
+      right: 8px;
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+      border: 2px solid var(--s-fg);
+      padding: 6px 9px;
+      font-size: 10px;
+      font-weight: 900;
+      text-transform: uppercase;
+      display: none;
+      z-index: 50;
+    }
+
+    .p-toast.show {
+      display: block;
+    }
+
+    /* MODAL */
+    .p-modal-bg {
+      position: absolute;
+      inset: 24px 0 0 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      z-index: 40;
+    }
+
+    .p-modal-bg.open {
+      display: flex;
+    }
+
+    .p-sheet {
+      width: 100%;
+      background: var(--s-bg);
+      color: var(--s-fg);
+      border-top: 3px solid var(--s-fg);
+      padding: 12px;
+      max-height: 86%;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--s-fg);
+      padding-bottom: 6px;
+      font-size: 11.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .sheet-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 3px 0;
+    }
+
+    .sheet-kv {
+      font-size: 9.5px;
+      border: 2px solid var(--s-fg);
+      padding: 6px 8px;
+      overflow-wrap: anywhere;
+      line-height: 1.45;
+    }
+
+    .sheet-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .sheet-btn {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--s-fg);
+      background: var(--s-bg);
+      color: var(--s-fg);
+      padding: 7px 6px;
+      cursor: pointer;
+    }
+
+    .sheet-btn.solid {
+      background: var(--s-inv-bg);
+      color: var(--s-inv-fg);
+    }
+
+    /* HELPER BAR */
+    .helper-bar {
+      width: 372px;
+      max-width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .helper-btn {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+      border: 2px solid var(--fg);
+      background: var(--bg);
+      color: var(--fg);
+      padding: 5px 9px;
+      cursor: pointer;
+    }
+
+    .helper-btn.active {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .log-box {
+      width: 372px;
+      max-width: 100%;
+      border: 3px solid var(--fg);
+      background: #000000;
+      color: #FFFFFF;
+      padding: 9px 11px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.4;
+      max-height: 120px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    /* NOTES & BOXES */
+    .notes-col {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .sub-box {
+      border: 3px solid var(--fg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .sub-box h3 {
+      font-family: var(--font-mono);
+      font-size: 1.02rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 3px solid var(--fg);
+      padding-bottom: 6px;
+    }
+
+    .sub-box ul,
+    .sub-box ol {
+      padding-left: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 1rem;
+    }
+
+    .assumptions-list {
+      font-size: 1.15rem !important;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      font-weight: 700;
+      border: 2px solid var(--fg);
+      padding: 0 5px;
+      overflow-wrap: anywhere;
+    }
+
+    /* COMPARISON TABLE */
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.96rem;
+    }
+
+    .spec-table th,
+    .spec-table td {
+      border: 3px solid var(--fg);
+      padding: 12px 14px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .spec-table th {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+      text-transform: uppercase;
+    }
+
+    /* PIPELINE FLOW */
+    .flow-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 900px) {
+      .flow-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .flow-step {
+      border: 3px solid var(--fg);
+      padding: 12px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .flow-step.inv {
+      background: var(--inv-bg);
+      color: var(--inv-fg);
+    }
+
+    .flow-num {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      border-bottom: 2px solid currentColor;
+      padding-bottom: 4px;
+    }
+
+    .flow-title {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .flow-desc {
+      font-size: 0.84rem;
+      line-height: 1.4;
+    }
+
+    /* BAR COMPARISON */
+    .bar-chart {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 900;
+    }
+
+    .bar-track {
+      height: 24px;
+      border: 3px solid var(--fg);
+      background: var(--bg);
+      display: flex;
+    }
+
+    .bar-solid {
+      height: 100%;
+      background: var(--fg);
+    }
+
+    .bar-hatch {
+      height: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        #000000,
+        #000000 4px,
+        #FFFFFF 4px,
+        #FFFFFF 8px
+      );
+      border-left: 2px solid #000000;
+    }
+
+    .bar-legend {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 900;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--fg);
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    .swatch.solid { background: #000000; }
+    .swatch.hatch {
+      background: repeating-linear-gradient(
+        -45deg,
+        #000000,
+        #000000 3px,
+        #FFFFFF 3px,
+        #FFFFFF 6px
+      );
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+
+    <!-- HEADER -->
+    <header class="page-header">
+      <div class="header-top">
+        <img class="brand-icon" src="../icons/icon_supercloud.png" alt="Alienwave Store Icon (Supercloud)" />
+        <div>
+          <h1>Alienwave Store — Draft (i1 · v1)</h1>
+          <p>
+            Draft only. No Android code yet. Folder target: <code>alienwave_store/</code>.
+            Goal: fastest possible APK iteration &amp; update loop on device.
+          </p>
+        </div>
+      </div>
+      <nav class="jump-nav">
+        <a href="#mockup">Interactive Store</a>
+        <a href="#patches">Incremental Patches</a>
+        <a href="#pipeline">Update Pipeline</a>
+        <a href="#assumptions">Assumptions</a>
+      </nav>
+    </header>
+
+    <!-- INTERACTIVE MOCKUP -->
+    <section class="card" id="mockup">
+      <div class="card-top">
+        <div>
+          <span class="tag">Interactive Prototype</span>
+          <h2>Alienwave Store On Device</h2>
+        </div>
+        <span class="tag outline">ICON: icon_supercloud.png</span>
+      </div>
+
+      <div class="two-col">
+        <div class="phone-wrap">
+          <div class="phone-frame">
+            <div class="phone-screen" id="screen">
+              <div class="p-status">
+                <span>16:18</span>
+                <span id="statusText">STORE · API 34</span>
+              </div>
+              <div class="p-toast" id="toast"></div>
+
+              <div class="p-appbar">
+                <img class="p-appicon" src="../icons/icon_supercloud.png" alt="Supercloud icon" />
+                <div class="p-apptext">
+                  <div class="p-title">ALIENWAVE STORE</div>
+                  <div class="p-sub" id="feedSub">FEED: APPS-MANIFEST.JSON</div>
+                </div>
+                <span class="p-badge" id="chanBadge">REL</span>
+              </div>
+
+              <div class="p-actionbar">
+                <button type="button" class="p-act-btn" id="syncBtn">SYNC</button>
+                <span class="p-act-mid" id="summaryLabel">3 UPDATES · 1 NEW</span>
+                <button type="button" class="p-act-btn light" id="updateAllBtn">UPD ALL</button>
+              </div>
+
+              <div class="p-tabs">
+                <button type="button" class="p-tab active" data-tab="ALL">ALL</button>
+                <button type="button" class="p-tab" data-tab="UPDATES">UPD</button>
+                <button type="button" class="p-tab" data-tab="INSTALLED">INST</button>
+                <button type="button" class="p-tab" data-tab="NEW">NEW</button>
+              </div>
+
+              <div class="p-body" id="appList"></div>
+
+              <button type="button" class="p-fab" id="fabBtn">$</button>
+
+              <div class="p-modal-bg" id="modalBg">
+                <div class="p-sheet" id="modalSheet"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="helper-bar">
+            <button type="button" class="helper-btn active" id="simOwnedBtn">Owned (Silent)</button>
+            <button type="button" class="helper-btn" id="simFirstBtn">First Install</button>
+            <button type="button" class="helper-btn" id="simMismatchBtn">Delta Mismatch</button>
+            <button type="button" class="helper-btn" id="resetBtn">Reset</button>
+          </div>
+
+          <div class="log-box" id="logBox">&gt; Ready. Tap UPDATE or UPD ALL to simulate install flow.</div>
+        </div>
+
+        <div class="notes-col">
+          <div class="sub-box">
+            <h3>How Rapid Iteration Works</h3>
+            <ol>
+              <li>GitHub Actions builds every <code>alienwave_*</code> APK and publishes <code>apps-manifest.json</code> to GitHub Pages (already live in <code>pages/index.html</code>).</li>
+              <li><code>Alienwave Store</code> reads <code>apps-manifest.json</code> and compares each remote <code>versionCode</code> against Android <code>PackageManager</code>.</li>
+              <li>Apps installed by <code>Alienwave Store</code> become <strong>store-owned</strong>. On Android 12+ (<code>API 31+</code>), updates can pass <code>USER_ACTION_NOT_REQUIRED</code> so they install with <strong>zero confirmation taps</strong>.</li>
+              <li>For self-updates, <code>Alienwave Store</code> uses the exact same <code>PackageInstaller.Session</code> flow on itself.</li>
+              <li>In <code>AUTO DELTA</code> mode, if a binary patch exists and matches the installed APK's <code>SHA-256</code>, it downloads the tiny <code>.bsdiff</code> patch, rebuilds the full signed APK locally, verifies <code>targetSha256</code>, and installs.</li>
+              <li>If the base hash does not match (skipped version or sideloaded build), it automatically falls back to the full signed APK.</li>
+            </ol>
+          </div>
+
+          <div class="sub-box">
+            <h3>Try These Scenarios On The Left</h3>
+            <ul>
+              <li>Tap <strong>UPD ALL</strong> with <strong>Owned (Silent)</strong> active to see delta patching + zero-prompt updates.</li>
+              <li>Switch to <strong>First Install</strong> to see the one-time system confirmation prompt (transfers installer ownership).</li>
+              <li>Switch to <strong>Delta Mismatch</strong> and update <code>Chat</code> to watch automatic fallback from <code>.bsdiff</code> delta to full APK.</li>
+              <li>Tap any app row to open its detail sheet (<code>baseSha256</code>, <code>targetSha256</code>, delta vs full size, <code>FORCE FULL APK</code>).</li>
+              <li>Tap <strong>$</strong> to toggle <code>AUTO DELTA / FULL ONLY</code>, <code>RELEASE / CI PREVIEW</code>, poll interval, and <code>W/B ↔ B/W</code>.</li>
+            </ul>
+          </div>
+
+          <div class="sub-box">
+            <h3>Data Source Already In Repo</h3>
+            <ul>
+              <li><code>pages/index.html</code> already loads <code>./apps-manifest.json</code> and falls back to <code>https://api.github.com/repos/caaplin/alienwave/releases/latest</code>.</li>
+              <li>Each manifest item already provides <code>folder</code>, <code>appName</code>, <code>applicationId</code>, <code>versionName</code>, <code>versionCode</code>, <code>apkFile</code>, <code>sizeBytes</code>, <code>sha256</code>, and <code>downloadUrl</code>.</li>
+              <li>To add optional delta patches later, CI only needs to append an optional <code>deltas[]</code> array to <code>apps-manifest.json</code>. Older store versions ignore it safely.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INCREMENTAL PATCH ANALYSIS -->
+    <section class="card" id="patches">
+      <div class="card-top">
+        <div>
+          <span class="tag">Technical Verdict</span>
+          <h2>Are Incremental Patches Possible On Android?</h2>
+        </div>
+      </div>
+
+      <div class="sub-box">
+        <h3>Short Answer: Yes — But Binary Diffs Only Reconstruct A Full Signed APK</h3>
+        <p>
+          Android <code>PackageInstaller</code> <strong>never installs a partial APK</strong>.
+          Every incremental patch method must still produce a <strong>byte-exact, validly signed full APK</strong> (or a valid signed split APK) before Android installs it.
+        </p>
+      </div>
+
+      <table class="spec-table">
+        <thead>
+          <tr>
+            <th>Strategy</th>
+            <th>How It Works</th>
+            <th>Possible?</th>
+            <th>Best Use</th>
+            <th>Verdict For Iteration</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>A · Full APK + Owned Session</strong><br />(Recommended v1)</td>
+            <td>Fetch manifest, download full signed APK only when <code>versionCode</code> increases, install via <code>PackageInstaller.Session</code> with <code>USER_ACTION_NOT_REQUIRED</code> on API 31+.</td>
+            <td><strong>YES</strong><br />Native Android</td>
+            <td>Tiny pure-Java APKs (zero deps). Fastest to build, zero patch failure modes.</td>
+            <td><strong>START HERE.</strong> Gives 90% of the iteration speed win immediately.</td>
+          </tr>
+          <tr>
+            <td><strong>B · Binary Delta (<code>bsdiff</code> / <code>xdelta3</code>)</strong><br />(Optional v2)</td>
+            <td>CI saves previous APK, emits <code>old→new.patch</code>. Store reads installed <code>publicSourceDir</code>, verifies <code>baseSha256</code>, reconstructs new APK, verifies <code>targetSha256</code>, installs via Session.</td>
+            <td><strong>YES</strong><br />Pure Java or tiny patcher</td>
+            <td>Large APKs (assets/fonts/audio) or slow mobile networks. Auto-fallback to full APK.</td>
+            <td><strong>BEST TRUE PATCH.</strong> Layer on top of Strategy A when downloads feel slow.</td>
+          </tr>
+          <tr>
+            <td><strong>C · Split APKs</strong><br />(Base + Assets/Code Splits)</td>
+            <td>Split app into <code>base.apk</code> + unchanged <code>assets.apk</code>. Store downloads only the split whose <code>sha256</code> changed and commits both in one <code>PackageInstaller</code> session.</td>
+            <td><strong>YES</strong><br />Native Android 5+</td>
+            <td>Apps with huge static assets that rarely change while Java code iterates often.</td>
+            <td><strong>OVERKILL NOW.</strong> Worth it only if an app grows multi-MB static assets.</td>
+          </tr>
+          <tr>
+            <td><strong>D · Dynamic DEX / Hot-Swap</strong><br />(Download <code>.dex</code> at runtime)</td>
+            <td>App downloads raw bytecode and loads it via <code>DexClassLoader</code> without reinstalling the APK.</td>
+            <td><strong>AVOID</strong><br />Blocked/hardened</td>
+            <td>Legacy hotfix frameworks. Breaks on Android 14+ read-only DEX rules, R8 obfuscation, and crash debugging.</td>
+            <td><strong>DO NOT USE.</strong> Unsafe and harder to maintain than a 1-second APK update.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="sub-box">
+        <h3>Where Update Time Actually Goes (Illustrative Breakdown)</h3>
+        <p>
+          Numbers below are <strong>illustrative</strong> to show the bottleneck trade-off (exact APK byte sizes come from live <code>apps-manifest.json</code>):
+        </p>
+        <div class="bar-chart">
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>MANUAL BROWSER + TAP INSTALL</span>
+              <span>~15–25s (HUMAN + DOWNLOAD + PROMPT)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-solid" style="width: 72%"></div>
+              <div class="bar-hatch" style="width: 28%"></div>
+            </div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>STRATEGY A · FULL APK + OWNED SESSION (API 31+)</span>
+              <span>~1.5–3s (ZERO PROMPT)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-solid" style="width: 12%"></div>
+              <div class="bar-hatch" style="width: 6%"></div>
+            </div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>STRATEGY B · BSDIFF DELTA + OWNED SESSION (API 31+)</span>
+              <span>~1.2–2.5s (SMALLER WIRE, +PATCH CPU)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-solid" style="width: 10%"></div>
+              <div class="bar-hatch" style="width: 3%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="bar-legend">
+          <span><span class="swatch solid"></span>SYSTEM / INSTALL / HUMAN TIME</span>
+          <span><span class="swatch hatch"></span>NETWORK DOWNLOAD TIME</span>
+        </div>
+      </div>
+
+      <div class="sub-box">
+        <h3>Critical Catch For Binary Delta Patches (<code>bsdiff</code>)</h3>
+        <ul>
+          <li><strong>APK Signature v2/v3</strong> signs the whole ZIP archive. Changing 1 byte in <code>classes.dex</code> alters the ZIP central directory and signing block, so simple ZIP-entry replacement fails signature verification.</li>
+          <li><strong>Raw binary diffing</strong> (<code>bsdiff</code> / <code>xdelta3</code>) works across signing blocks <em>if and only if</em> the installed APK at <code>ApplicationInfo.publicSourceDir</code> is byte-identical to CI's previous release APK.</li>
+          <li>Alienwave sideloaded universal APKs stay byte-identical on disk. Always verify <code>sha256(publicSourceDir) == delta.baseSha256</code> before patching and <code>sha256(rebuiltApk) == delta.targetSha256</code> after patching.</li>
+          <li>Always keep <strong>automatic fallback to full APK</strong> when any hash check fails or when the user jumped across multiple versions.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- PIPELINE -->
+    <section class="card" id="pipeline">
+      <div class="card-top">
+        <div>
+          <span class="tag">Architecture</span>
+          <h2>End-To-End Rapid Update Pipeline</h2>
+        </div>
+      </div>
+
+      <div class="flow-grid">
+        <div class="flow-step inv">
+          <div class="flow-num">STEP 01</div>
+          <div class="flow-title">CI Build &amp; Sign</div>
+          <div class="flow-desc">Builds all <code>alienwave_*</code> APKs with the same unified keystore. Optionally diffs against previous release APK to emit <code>.bsdiff</code>.</div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-num">STEP 02</div>
+          <div class="flow-title">Publish Feed</div>
+          <div class="flow-desc">Uploads APKs + optional <code>deltas[]</code> metadata to GitHub Releases and writes <code>apps-manifest.json</code> to GitHub Pages.</div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-num">STEP 03</div>
+          <div class="flow-title">Diff Installed</div>
+          <div class="flow-desc">Store fetches <code>apps-manifest.json</code> (with <code>ETag</code>) and compares remote <code>versionCode</code> against <code>PackageManager</code>.</div>
+        </div>
+        <div class="flow-step">
+          <div class="flow-num">STEP 04</div>
+          <div class="flow-title">Fetch &amp; Verify</div>
+          <div class="flow-desc">Downloads <code>.bsdiff</code> (if base SHA matches) or full APK. Rebuilds if patched. Verifies final <code>SHA-256</code> before install.</div>
+        </div>
+        <div class="flow-step inv">
+          <div class="flow-num">STEP 05</div>
+          <div class="flow-title">Session Install</div>
+          <div class="flow-desc">Streams verified APK into <code>PackageInstaller.Session</code>. Zero prompt if store-owned on API 31+. Otherwise 1 system tap.</div>
+        </div>
+      </div>
+
+      <div class="sub-box">
+        <h3>Proposed <code>apps-manifest.json</code> Extension (Backward Compatible)</h3>
+        <pre style="font-family:var(--font-mono);font-size:0.78rem;line-height:1.45;overflow-x:auto;border:2px solid var(--fg);padding:12px;background:#F8F8F8;">{
+  "folder": "alienwave_chat",
+  "applicationId": "com.alienwave.chat",
+  "versionCode": 4,
+  "versionName": "0.1.2",
+  "apkFile": "alienwave_chat-v0.1.2.apk",
+  "sizeBytes": 71680,
+  "sha256": "TARGET_FULL_APK_SHA256",
+  "downloadUrl": "https://github.com/caaplin/alienwave/releases/latest/download/alienwave_chat-v0.1.2.apk",
+  "deltas": [
+    {
+      "algo": "bsdiff",
+      "baseVersionCode": 3,
+      "baseSha256": "PREVIOUS_FULL_APK_SHA256",
+      "patchUrl": "https://github.com/caaplin/alienwave/releases/latest/download/alienwave_chat-c3-to-c4.bsdiff",
+      "patchBytes": 12288
+    }
+  ]
+}</pre>
+      </div>
+    </section>
+
+    <!-- ASSUMPTIONS -->
+    <section class="card" id="assumptions">
+      <div class="card-top">
+        <div>
+          <span class="tag">Read Carefully</span>
+          <h2>Assumptions (Large Font)</h2>
+        </div>
+      </div>
+      <div class="sub-box">
+        <h3>Every Assumption For Alienwave Store</h3>
+        <ul class="assumptions-list">
+          <li>The app folder will be <code>alienwave_store</code> and the package ID will be <code>com.alienwave.store</code>.</li>
+          <li>The app name is <strong>Alienwave Store</strong> and its launcher icon is <code>icons/icon_supercloud.png</code> (copied into mipmaps when implemented).</li>
+          <li>The repository stores drafts in <code>draft/</code> (not <code>drafts/</code>). This file is placed in <code>draft/</code>.</li>
+          <li>This turn creates <strong>only the draft</strong>. No Android code, Gradle file, CI workflow, or <code>pages/index.html</code> change is made yet.</li>
+          <li>All APK sizes and delta sizes shown inside the phone mockup are <strong>sample placeholders</strong> for visual demonstration only. Real values come from <code>apps-manifest.json</code>.</li>
+          <li><strong>Keystore rule:</strong> All updates require the exact same signing key. Switching between a developer fallback keystore and a release keystore blocks in-place updates until the user uninstalls once.</li>
+          <li><strong>Android API range:</strong> <code>PackageInstaller.Session</code> requires Android 5.0+ (<code>API 21+</code>). Zero-prompt owned updates (<code>USER_ACTION_NOT_REQUIRED</code>) require Android 12+ (<code>API 31+</code>) and the store must be the installer of record. If targeting Android 4.x (<code>API 14–19</code>), the store must fall back to <code>Intent.ACTION_VIEW</code> with the APK MIME type and manual user confirmation.</li>
+          <li><strong>Permissions needed:</strong> <code>INTERNET</code> (fetch manifest &amp; APKs) and <code>REQUEST_INSTALL_PACKAGES</code> (API 26+, user grants "Install unknown apps" once). No root or ADB is required.</li>
+          <li><strong>Self-update:</strong> Updating <code>com.alienwave.store</code> restarts the app process automatically after Android commits the session.</li>
+          <li><strong>Security check:</strong> Every downloaded full APK and every locally patched APK must pass exact <code>SHA-256</code> verification against <code>apps-manifest.json</code> before handing it to <code>PackageInstaller</code>.</li>
+          <li><strong>Incremental patch recommendation:</strong> Build <strong>Strategy A (Manifest Diff + Full APK + Owned Session)</strong> first in v1. Add <strong>Strategy B (<code>bsdiff</code> delta patches)</strong> only if download size becomes a real bottleneck.</li>
+          <li><strong>No dynamic DEX hot-swapping:</strong> We do not load raw <code>.dex</code> files at runtime due to Android 14+ restrictions, R8 conflicts, and stability risk.</li>
+          <li><strong>Theme:</strong> Strict brutalist black and white, zero border-radius, sharp borders, and <code>W/B ↔ B/W</code> invert toggle matching the rest of the suite.</li>
+          <li><strong>No local builds:</strong> All compilation, unit tests, lint, signing, and Pages publishing run on GitHub Actions after push.</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const INITIAL_APPS = [
+        {
+          folder: "alienwave_store",
+          name: "Alienwave Store",
+          pkg: "com.alienwave.store",
+          icon: "../icons/icon_supercloud.png",
+          installedCode: 1,
+          installedVer: "0.1.0",
+          latestCode: 2,
+          latestVer: "0.1.1",
+          fullKb: 64,
+          deltaKb: 11,
+          hasDelta: true,
+          baseSha: "a91f...3c04",
+          targetSha: "d802...9e11",
+          note: "Adds ETag manifest cache and self-update retry."
+        },
+        {
+          folder: "alienwave_chat",
+          name: "Chat",
+          pkg: "com.alienwave.chat",
+          icon: "../icons/icon_chats.png",
+          installedCode: 2,
+          installedVer: "0.1.1",
+          latestCode: 3,
+          latestVer: "0.1.2",
+          fullKb: 72,
+          deltaKb: 12,
+          hasDelta: true,
+          baseSha: "f412...88ab",
+          targetSha: "5c19...12de",
+          note: "Long-press bubble copy with inverted flash feedback."
+        },
+        {
+          folder: "alienwave_file_manager",
+          name: "File Manager",
+          pkg: "com.alienwave.file_manager",
+          icon: "../icons/icon_files.png",
+          installedCode: 5,
+          installedVer: "0.2.0",
+          latestCode: 6,
+          latestVer: "0.2.1",
+          fullKb: 96,
+          deltaKb: 18,
+          hasDelta: true,
+          baseSha: "110e...4a7f",
+          targetSha: "7b34...e2c0",
+          note: "Cleaner viewer chrome and zoom gestures."
+        },
+        {
+          folder: "alienwave_settings",
+          name: "Settings",
+          pkg: "com.alienwave.settings",
+          icon: "../icons/icon_settings.png",
+          installedCode: 3,
+          installedVer: "0.1.2",
+          latestCode: 3,
+          latestVer: "0.1.2",
+          fullKb: 58,
+          deltaKb: 0,
+          hasDelta: false,
+          baseSha: "8c22...0f19",
+          targetSha: "8c22...0f19",
+          note: "Up to date."
+        },
+        {
+          folder: "alienwave_gallery",
+          name: "Gallery",
+          pkg: "com.alienwave.gallery",
+          icon: "../icons/icon_gallery.png",
+          installedCode: 0,
+          installedVer: "-",
+          latestCode: 2,
+          latestVer: "0.1.0",
+          fullKb: 68,
+          deltaKb: 0,
+          hasDelta: false,
+          baseSha: "-",
+          targetSha: "4e9a...771d",
+          note: "MediaStore photo & video viewer."
+        }
+      ];
+
+      let apps = [];
+      let state = {
+        tab: "ALL",
+        inverted: false,
+        autoDelta: true,
+        channel: "REL",
+        poll: "ON OPEN",
+        simMode: "OWNED", // OWNED | FIRST | MISMATCH
+        busyPkg: null,
+        progress: 0,
+        stepLabel: ""
+      };
+
+      const screen = document.getElementById("screen");
+      const appList = document.getElementById("appList");
+      const summaryLabel = document.getElementById("summaryLabel");
+      const feedSub = document.getElementById("feedSub");
+      const chanBadge = document.getElementById("chanBadge");
+      const toastEl = document.getElementById("toast");
+      const logBox = document.getElementById("logBox");
+      const fabBtn = document.getElementById("fabBtn");
+      const modalBg = document.getElementById("modalBg");
+      const modalSheet = document.getElementById("modalSheet");
+
+      let toastTimer = null;
+
+      function log(line) {
+        logBox.textContent += "\n> " + line;
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
+      }
+
+      function resetApps() {
+        apps = INITIAL_APPS.map(a => Object.assign({}, a));
+        state.busyPkg = null;
+        state.progress = 0;
+        state.stepLabel = "";
+        logBox.textContent = "> Reset mock device state. Ready.";
+        render();
+      }
+
+      function openModal(html) {
+        modalSheet.innerHTML = html;
+        modalBg.classList.add("open");
+        fabBtn.classList.add("hidden");
+      }
+
+      function closeModal() {
+        modalBg.classList.remove("open");
+        fabBtn.classList.remove("hidden");
+      }
+
+      function filteredApps() {
+        if (state.tab === "UPDATES") {
+          return apps.filter(a => a.installedCode > 0 && a.installedCode < a.latestCode);
+        }
+        if (state.tab === "INSTALLED") {
+          return apps.filter(a => a.installedCode > 0);
+        }
+        if (state.tab === "NEW") {
+          return apps.filter(a => a.installedCode === 0);
+        }
+        return apps;
+      }
+
+      function countStats() {
+        const upd = apps.filter(a => a.installedCode > 0 && a.installedCode < a.latestCode).length;
+        const fresh = apps.filter(a => a.installedCode === 0).length;
+        return { upd, fresh };
+      }
+
+      function render() {
+        screen.classList.toggle("inverted", state.inverted);
+        chanBadge.textContent = state.channel;
+        feedSub.textContent = state.channel === "REL"
+          ? "FEED: APPS-MANIFEST.JSON"
+          : "FEED: CI PRE-RELEASE CHANNEL";
+
+        const { upd, fresh } = countStats();
+        summaryLabel.textContent = upd + " UPD · " + fresh + " NEW";
+
+        document.querySelectorAll(".p-tab").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.tab === state.tab);
+        });
+
+        appList.innerHTML = "";
+        const list = filteredApps();
+        if (list.length === 0) {
+          const empty = document.createElement("div");
+          empty.style.cssText = "padding:18px 4px;font-size:10.5px;font-weight:700;";
+          empty.textContent = "NO APPS IN THIS FILTER.";
+          appList.appendChild(empty);
+          return;
+        }
+
+        list.forEach(app => {
+          const isNew = app.installedCode === 0;
+          const hasUpd = app.installedCode > 0 && app.installedCode < app.latestCode;
+          const isBusy = state.busyPkg === app.pkg;
+          const useDelta = hasUpd && state.autoDelta && app.hasDelta;
+
+          const row = document.createElement("div");
+          row.className = "app-row";
+
+          const top = document.createElement("div");
+          top.className = "app-row-top";
+
+          const img = document.createElement("img");
+          img.className = "row-icon";
+          img.src = app.icon;
+          img.alt = app.name;
+
+          const info = document.createElement("div");
+          info.className = "row-info";
+          const name = document.createElement("div");
+          name.className = "row-name";
+          name.textContent = app.name + (app.folder === "alienwave_store" ? " [SELF]" : "");
+          const ver = document.createElement("div");
+          ver.className = "row-ver";
+          ver.textContent = isNew
+            ? "NOT INSTALLED · v" + app.latestVer
+            : hasUpd
+              ? "v" + app.installedVer + " → v" + app.latestVer + " (c" + app.latestCode + ")"
+              : "INSTALLED · v" + app.installedVer;
+          info.appendChild(name);
+          info.appendChild(ver);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "row-btn" + ((hasUpd || isNew) ? " solid" : "");
+          btn.textContent = isBusy ? "..." : hasUpd ? "UPDATE" : isNew ? "INSTALL" : "OPEN";
+          btn.disabled = !!state.busyPkg;
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (hasUpd || isNew) {
+              runInstall(app, false);
+            } else {
+              toast("LAUNCHING " + app.name.toUpperCase());
+              log("Intent launch -> " + app.pkg);
+            }
+          });
+
+          top.appendChild(img);
+          top.appendChild(info);
+          top.appendChild(btn);
+          row.appendChild(top);
+
+          const meta = document.createElement("div");
+          meta.className = "row-meta";
+          const pill = document.createElement("span");
+          pill.className = "patch-pill" + (useDelta ? " delta" : "");
+          pill.textContent = isNew
+            ? "FULL " + app.fullKb + " KB"
+            : hasUpd
+              ? (useDelta ? "DELTA " + app.deltaKb + " KB" : "FULL " + app.fullKb + " KB")
+              : "SHA OK";
+
+          const right = document.createElement("span");
+          right.textContent = state.simMode === "OWNED" ? "API 31+ OWNED" : state.simMode === "FIRST" ? "1-TAP PROMPT" : "SHA MISMATCH";
+          meta.appendChild(pill);
+          meta.appendChild(right);
+          row.appendChild(meta);
+
+          if (isBusy) {
+            const pLabel = document.createElement("div");
+            pLabel.className = "prog-label";
+            pLabel.textContent = state.stepLabel;
+            const bar = document.createElement("div");
+            bar.className = "prog-bar";
+            const fill = document.createElement("div");
+            fill.className = "prog-fill";
+            fill.style.width = state.progress + "%";
+            bar.appendChild(fill);
+            row.appendChild(pLabel);
+            row.appendChild(bar);
+          }
+
+          row.addEventListener("click", () => openAppSheet(app));
+          appList.appendChild(row);
+        });
+      }
+
+      function sleep(ms) {
+        return new Promise(res => setTimeout(res, ms));
+      }
+
+      async function runInstall(app, forceFull) {
+        if (state.busyPkg) return;
+        const isUpdate = app.installedCode > 0 && app.installedCode < app.latestCode;
+        const tryDelta = !forceFull && isUpdate && state.autoDelta && app.hasDelta;
+
+        state.busyPkg = app.pkg;
+        log("Start " + (isUpdate ? "update" : "install") + ": " + app.folder);
+
+        if (tryDelta) {
+          state.stepLabel = "1/4 CHECK BASE SHA-256";
+          state.progress = 20;
+          render();
+          await sleep(340);
+
+          if (state.simMode === "MISMATCH") {
+            log("Base SHA mismatch! Fallback -> FULL APK (" + app.fullKb + " KB)");
+            toast("DELTA MISMATCH -> FULL APK");
+            state.stepLabel = "FALLBACK: FETCH FULL " + app.fullKb + " KB";
+            state.progress = 48;
+            render();
+            await sleep(420);
+          } else {
+            state.stepLabel = "2/4 FETCH BSDIFF " + app.deltaKb + " KB";
+            state.progress = 50;
+            render();
+            await sleep(340);
+            state.stepLabel = "3/4 PATCH BASE.APK + VERIFY SHA";
+            state.progress = 76;
+            render();
+            await sleep(380);
+            log("Patched publicSourceDir -> targetSha=" + app.targetSha + " (saved " + (app.fullKb - app.deltaKb) + " KB)");
+          }
+        } else {
+          state.stepLabel = "1/3 FETCH FULL APK " + app.fullKb + " KB";
+          state.progress = 38;
+          render();
+          await sleep(380);
+          state.stepLabel = "2/3 VERIFY SHA-256";
+          state.progress = 72;
+          render();
+          await sleep(300);
+          log("Downloaded full APK -> targetSha=" + app.targetSha);
+        }
+
+        if (state.simMode === "FIRST" || !isUpdate) {
+          state.stepLabel = "SESSION COMMIT (1-TAP PROMPT)";
+          log("PackageInstaller: requireUserAction=REQUIRED (first install)");
+        } else {
+          state.stepLabel = "SESSION COMMIT (ZERO PROMPT)";
+          log("PackageInstaller: USER_ACTION_NOT_REQUIRED (owned)");
+        }
+        state.progress = 96;
+        render();
+        await sleep(380);
+
+        app.installedCode = app.latestCode;
+        app.installedVer = app.latestVer;
+        app.hasDelta = false;
+        state.busyPkg = null;
+        state.progress = 0;
+        state.stepLabel = "";
+        toast(app.name.toUpperCase() + " v" + app.latestVer + " READY");
+        log("Committed OK: " + app.pkg + " v" + app.latestVer);
+        render();
+      }
+
+      async function runUpdateAll() {
+        const pending = apps.filter(a => a.installedCode > 0 && a.installedCode < a.latestCode);
+        if (pending.length === 0) {
+          toast("ALL APPS UP TO DATE");
+          return;
+        }
+        for (const a of pending) {
+          await runInstall(a, false);
+        }
+      }
+
+      function openAppSheet(app) {
+        const hasUpd = app.installedCode > 0 && app.installedCode < app.latestCode;
+        const isNew = app.installedCode === 0;
+        openModal(
+          '<div class="sheet-head">' +
+            '<span>' + app.name + '</span>' +
+            '<button type="button" class="sheet-btn" id="shClose">X</button>' +
+          '</div>' +
+          '<div class="sheet-kv">' +
+            'PKG: ' + app.pkg + '<br/>' +
+            'INSTALLED: ' + (isNew ? 'NONE' : 'v' + app.installedVer + ' (c' + app.installedCode + ')') + '<br/>' +
+            'LATEST: v' + app.latestVer + ' (c' + app.latestCode + ')<br/>' +
+            'FULL APK: ' + app.fullKb + ' KB (DEMO)<br/>' +
+            'BSDIFF DELTA: ' + (app.hasDelta ? app.deltaKb + ' KB (DEMO)' : 'N/A') + '<br/>' +
+            'BASE SHA: ' + app.baseSha + '<br/>' +
+            'TARGET SHA: ' + app.targetSha +
+          '</div>' +
+          '<div class="sheet-kv">NOTES: ' + app.note + '</div>' +
+          '<div class="sheet-btns">' +
+            '<button type="button" class="sheet-btn solid" id="shPrimary">' + (hasUpd ? 'UPDATE (AUTO)' : isNew ? 'INSTALL' : 'OPEN') + '</button>' +
+            '<button type="button" class="sheet-btn" id="shFull">' + (hasUpd ? 'FORCE FULL APK' : 'CLOSE') + '</button>' +
+          '</div>'
+        );
+        document.getElementById("shClose").onclick = closeModal;
+        document.getElementById("shPrimary").onclick = () => {
+          closeModal();
+          if (hasUpd || isNew) runInstall(app, false);
+          else toast("LAUNCHING " + app.name.toUpperCase());
+        };
+        document.getElementById("shFull").onclick = () => {
+          closeModal();
+          if (hasUpd) runInstall(app, true);
+        };
+      }
+
+      function openConfigSheet() {
+        openModal(
+          '<div class="sheet-head">' +
+            '<span>$ STORE CONFIG</span>' +
+            '<button type="button" class="sheet-btn" id="cfgClose">X</button>' +
+          '</div>' +
+          '<div class="sheet-row"><span>PATCH MODE</span><button type="button" class="sheet-btn ' + (state.autoDelta ? 'solid' : '') + '" id="cfgDelta">' + (state.autoDelta ? 'AUTO DELTA' : 'FULL ONLY') + '</button></div>' +
+          '<div class="sheet-row"><span>CHANNEL</span><button type="button" class="sheet-btn solid" id="cfgChan">' + (state.channel === 'REL' ? 'RELEASE' : 'CI PREVIEW') + '</button></div>' +
+          '<div class="sheet-row"><span>AUTO CHECK</span><button type="button" class="sheet-btn" id="cfgPoll">' + state.poll + '</button></div>' +
+          '<div class="sheet-row"><span>THEME</span><button type="button" class="sheet-btn ' + (state.inverted ? 'solid' : '') + '" id="cfgInv">' + (state.inverted ? 'B/W' : 'W/B') + '</button></div>'
+        );
+        document.getElementById("cfgClose").onclick = closeModal;
+        document.getElementById("cfgDelta").onclick = () => {
+          state.autoDelta = !state.autoDelta;
+          render();
+          openConfigSheet();
+        };
+        document.getElementById("cfgChan").onclick = () => {
+          state.channel = state.channel === "REL" ? "CI" : "REL";
+          render();
+          openConfigSheet();
+        };
+        document.getElementById("cfgPoll").onclick = () => {
+          const order = ["ON OPEN", "5 MIN", "15 MIN", "MANUAL"];
+          state.poll = order[(order.indexOf(state.poll) + 1) % order.length];
+          openConfigSheet();
+        };
+        document.getElementById("cfgInv").onclick = () => {
+          state.inverted = !state.inverted;
+          render();
+          openConfigSheet();
+        };
+      }
+
+      document.getElementById("syncBtn").onclick = () => {
+        toast("MANIFEST SYNCED (ETAG 304)");
+        log("GET apps-manifest.json -> 304 Not Modified");
+      };
+      document.getElementById("updateAllBtn").onclick = runUpdateAll;
+      document.getElementById("fabBtn").onclick = openConfigSheet;
+      modalBg.addEventListener("click", e => {
+        if (e.target === modalBg) closeModal();
+      });
+
+      document.querySelectorAll(".p-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.tab = btn.dataset.tab;
+          render();
+        });
+      });
+
+      function setSim(mode) {
+        state.simMode = mode;
+        document.getElementById("simOwnedBtn").classList.toggle("active", mode === "OWNED");
+        document.getElementById("simFirstBtn").classList.toggle("active", mode === "FIRST");
+        document.getElementById("simMismatchBtn").classList.toggle("active", mode === "MISMATCH");
+        log("Sim mode -> " + mode);
+        render();
+      }
+      document.getElementById("simOwnedBtn").onclick = () => setSim("OWNED");
+      document.getElementById("simFirstBtn").onclick = () => setSim("FIRST");
+      document.getElementById("simMismatchBtn").onclick = () => setSim("MISMATCH");
+      document.getElementById("resetBtn").onclick = resetApps;
+
+      resetApps();
+    })();
+  </script>
+</body>
+</html>
