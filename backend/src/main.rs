@@ -170,7 +170,7 @@ fn extract_bearer_or_key(
     first_non_empty(&[query_key, body_key1, body_key2]).to_string()
 }
 
-fn authenticate_user(
+async fn authenticate_user(
     state: &AppState,
     headers: &HeaderMap,
     query_key: &str,
@@ -187,6 +187,7 @@ fn authenticate_user(
     let user = state
         .store
         .auth_by_key(&key)
+        .await
         .map_err(store_err_resp)?
         .ok_or((
             StatusCode::UNAUTHORIZED,
@@ -200,13 +201,22 @@ async fn portal_index() -> Html<&'static str> {
 }
 
 async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
-    let ok = state.store.health_check();
+    let ok = state.store.health_check().await;
     let code = if ok {
         StatusCode::OK
     } else {
         StatusCode::SERVICE_UNAVAILABLE
     };
-    (code, Json(json!({"ok": ok, "sqlite": ok})))
+    let is_pg = state.store.is_postgres();
+    (
+        code,
+        Json(json!({
+            "ok": ok,
+            "backend": state.store.backend_name(),
+            "postgres": is_pg && ok,
+            "sqlite": !is_pg && ok
+        })),
+    )
 }
 
 async fn new_account(
@@ -215,7 +225,11 @@ async fn new_account(
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
     let mp = resolve_master(&req.master_password, &req.master_password_space);
     verify_master(&state, &mp)?;
-    let (user, api_key) = state.store.create_user(&req.username).map_err(store_err_resp)?;
+    let (user, api_key) = state
+        .store
+        .create_user(&req.username)
+        .await
+        .map_err(store_err_resp)?;
     Ok((
         StatusCode::CREATED,
         Json(json!({
@@ -233,7 +247,7 @@ async fn link_request(
     Query(q): Query<KeyQuery>,
     Json(req): Json<LinkReqBody>,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
-    let caller = authenticate_user(&state, &headers, &q.api_key, &req.api_key, &req.api_key1)?;
+    let caller = authenticate_user(&state, &headers, &q.api_key, &req.api_key, &req.api_key1).await?;
     let target = first_non_empty(&[&req.username, &req.user_name]);
     if target.is_empty() {
         return Err((
@@ -244,6 +258,7 @@ async fn link_request(
     let (rec, created_new) = state
         .store
         .request_link(&caller, target)
+        .await
         .map_err(store_err_resp)?;
 
     if created_new {
@@ -289,10 +304,11 @@ async fn link_pending(
     headers: HeaderMap,
     Query(q): Query<KeyQuery>,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
-    let caller = authenticate_user(&state, &headers, &q.api_key, "", "")?;
+    let caller = authenticate_user(&state, &headers, &q.api_key, "", "").await?;
     let requests = state
         .store
         .pending_links(&caller.user_id)
+        .await
         .map_err(store_err_resp)?;
     Ok((StatusCode::OK, Json(json!({"ok": true, "requests": requests}))))
 }
@@ -303,7 +319,7 @@ async fn link_respond(
     Query(q): Query<KeyQuery>,
     Json(req): Json<LinkRespondBody>,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
-    let caller = authenticate_user(&state, &headers, &q.api_key, &req.api_key, &req.api_key1)?;
+    let caller = authenticate_user(&state, &headers, &q.api_key, &req.api_key, &req.api_key1).await?;
     let dec = first_non_empty(&[&req.decision, &req.action]).to_ascii_lowercase();
     let accept = match dec.as_str() {
         "accept" | "accepted" | "allow" | "yes" => true,
@@ -319,6 +335,7 @@ async fn link_respond(
     let rec = state
         .store
         .respond_link(&caller, &req.req_id, accept)
+        .await
         .map_err(store_err_resp)?;
 
     let evt = json!({
@@ -347,10 +364,11 @@ async fn list_contacts(
     headers: HeaderMap,
     Query(q): Query<KeyQuery>,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
-    let caller = authenticate_user(&state, &headers, &q.api_key, "", "")?;
+    let caller = authenticate_user(&state, &headers, &q.api_key, "", "").await?;
     let peers = state
         .store
         .list_contacts(&caller.user_id)
+        .await
         .map_err(store_err_resp)?;
     let contacts: Vec<Value> = peers
         .into_iter()
@@ -372,7 +390,7 @@ async fn send_message(
     Query(q): Query<KeyQuery>,
     Json(req): Json<SendMessageBody>,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
-    let caller = authenticate_user(&state, &headers, &q.api_key, &req.api_key, &req.api_key1)?;
+    let caller = authenticate_user(&state, &headers, &q.api_key, &req.api_key, &req.api_key1).await?;
     let target = first_non_empty(&[&req.target_id, &req.username]);
     let content = first_non_empty(&[&req.message_content, &req.text]);
     if target.is_empty() {
@@ -385,6 +403,7 @@ async fn send_message(
     let msg = state
         .store
         .insert_message(&caller, target, content)
+        .await
         .map_err(store_err_resp)?;
 
     let evt = json!({
@@ -399,7 +418,7 @@ async fn send_message(
 
     let ws_delivered = state.push_ws(&msg.to_id, &evt) > 0;
     if ws_delivered {
-        let _ = state.store.mark_delivered(&msg.to_id, msg.seq);
+        let _ = state.store.mark_delivered(&msg.to_id, msg.seq).await;
     }
 
     Ok((
@@ -427,10 +446,11 @@ async fn drain_pending(
         ),
         None => (String::new(), String::new()),
     };
-    let caller = authenticate_user(&state, &headers, &q.api_key, &bk1, &bk2)?;
+    let caller = authenticate_user(&state, &headers, &q.api_key, &bk1, &bk2).await?;
     let messages = state
         .store
         .drain_pending_messages(&caller.user_id)
+        .await
         .map_err(store_err_resp)?;
     Ok((StatusCode::OK, Json(json!({"ok": true, "messages": messages}))))
 }
@@ -440,10 +460,11 @@ async fn get_history(
     headers: HeaderMap,
     Query(q): Query<HistoryQuery>,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
-    let caller = authenticate_user(&state, &headers, &q.api_key, "", "")?;
+    let caller = authenticate_user(&state, &headers, &q.api_key, "", "").await?;
     let messages = state
         .store
         .list_history(&caller.user_id, &q.peer_id, q.after_seq, q.limit)
+        .await
         .map_err(store_err_resp)?;
     Ok((StatusCode::OK, Json(json!({"ok": true, "messages": messages}))))
 }
@@ -454,11 +475,12 @@ async fn ack_messages(
     Query(q): Query<KeyQuery>,
     Json(req): Json<AckBody>,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
-    let caller = authenticate_user(&state, &headers, &q.api_key, &req.api_key, "")?;
+    let caller = authenticate_user(&state, &headers, &q.api_key, &req.api_key, "").await?;
     let seq = if req.up_to_seq > 0 { req.up_to_seq } else { req.seq };
     let updated = state
         .store
         .mark_delivered(&caller.user_id, seq)
+        .await
         .map_err(store_err_resp)?;
     Ok((StatusCode::OK, Json(json!({"ok": true, "acked": updated}))))
 }
@@ -469,7 +491,7 @@ async fn ws_upgrade(
     headers: HeaderMap,
     Query(q): Query<KeyQuery>,
 ) -> Result<impl IntoResponse, (StatusCode, Json<Value>)> {
-    let user = authenticate_user(&state, &headers, &q.api_key, "", "")?;
+    let user = authenticate_user(&state, &headers, &q.api_key, "", "").await?;
     Ok(ws.on_upgrade(move |socket| handle_ws(socket, state, user)))
 }
 
@@ -486,11 +508,13 @@ async fn handle_ws(socket: WebSocket, state: AppState, user: UserRecord) {
     let pending_links = state
         .store
         .pending_links(&user.user_id)
+        .await
         .map(|v| v.len())
         .unwrap_or(0);
     let unread_messages = state
         .store
         .count_pending_messages(&user.user_id)
+        .await
         .unwrap_or(0);
 
     let hello = json!({
@@ -528,7 +552,7 @@ async fn handle_ws(socket: WebSocket, state: AppState, user: UserRecord) {
                             .or_else(|| v.get("text"))
                             .and_then(|x| x.as_str())
                             .unwrap_or("");
-                        match state.store.insert_message(&user, target, content) {
+                        match state.store.insert_message(&user, target, content).await {
                             Ok(msg) => {
                                 let evt = json!({
                                     "type": "message",
@@ -541,7 +565,7 @@ async fn handle_ws(socket: WebSocket, state: AppState, user: UserRecord) {
                                 });
                                 let delivered = state.push_ws(&msg.to_id, &evt) > 0;
                                 if delivered {
-                                    let _ = state.store.mark_delivered(&msg.to_id, msg.seq);
+                                    let _ = state.store.mark_delivered(&msg.to_id, msg.seq).await;
                                 }
                                 let _ = tx.send(
                                     json!({"type": "ack", "seq": msg.seq, "to_id": msg.to_id})
@@ -602,8 +626,8 @@ pub fn build_router(state: AppState) -> Router {
         .with_state(state)
 }
 
-fn load_dotenv_if_present() {
-    let Ok(contents) = std::fs::read_to_string(".env") else {
+fn load_env_file(path: &str) {
+    let Ok(contents) = std::fs::read_to_string(path) else {
         return;
     };
     for line in contents.lines() {
@@ -626,6 +650,23 @@ fn load_dotenv_if_present() {
     }
 }
 
+fn load_dotenv_if_present() {
+    load_env_file(".env");
+    load_env_file(".env.neon");
+}
+
+fn read_database_url() -> Option<String> {
+    for key in ["DATABASE_URL", "POSTGRES_URL", "NEON_DATABASE_URL", "postgress"] {
+        if let Ok(val) = std::env::var(key) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    None
+}
+
 #[tokio::main]
 async fn main() {
     load_dotenv_if_present();
@@ -642,13 +683,21 @@ async fn main() {
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "0.0.0.0:8080".to_string());
 
-    let db_path = std::env::var("DB_PATH")
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "./data/chat.db".to_string());
+    let (store, db_label) = if let Some(database_url) = read_database_url() {
+        let store = Store::open_postgres(&database_url)
+            .await
+            .expect("failed to initialize PostgreSQL database");
+        (store, "postgres".to_string())
+    } else {
+        let db_path = std::env::var("DB_PATH")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "./data/chat.db".to_string());
+        let store = Store::open(&db_path).expect("failed to initialize SQLite database");
+        (store, format!("sqlite:{db_path}"))
+    };
 
-    let store = Store::open(&db_path).expect("failed to initialize SQLite database");
     let state = AppState {
         store,
         master_password,
@@ -658,7 +707,7 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(&bind_addr)
         .await
         .expect("failed to bind TCP listener");
-    eprintln!("alienwave-chat-backend listening on {bind_addr} (db: {db_path})");
+    eprintln!("alienwave-chat-backend listening on {bind_addr} (db: {db_label})");
 
     axum::serve(listener, build_router(state))
         .await

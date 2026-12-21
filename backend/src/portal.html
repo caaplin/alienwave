@@ -199,7 +199,7 @@
       <div class="row-3">
         <button type="button" class="fill" id="copyShBtn">Copy inference.sh</button>
         <button type="button" id="downloadShBtn">Download inference.sh</button>
-        <button type="button" id="copyKeyBtn">Copy api_key</button>
+        <button type="button" id="copyKeyBtn">COPY API_KEY</button>
       </div>
       <pre class="code-box" id="scriptBox" title="Generated inference.sh"></pre>
 
@@ -830,7 +830,7 @@
         if (lastScript) downloadFile("inference.sh", lastScript);
       };
       copyKeyBtn.onclick = function () {
-        if (lastRecord) copyText(lastRecord.api_key, copyKeyBtn, "Copy api_key");
+        if (lastRecord) copyText(lastRecord.api_key, copyKeyBtn, "COPY API_KEY");
       };
       copyHandlerBtn.onclick = function () {
         copyText(SAMPLE_HANDLER, copyHandlerBtn, "Copy on_message.sh");

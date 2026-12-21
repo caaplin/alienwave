@@ -75,7 +75,7 @@ pub async fn admin_list_users(
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
     let mp = resolve_master(&req.master_password, &req.master_password_space);
     verify_master(&state, &mp)?;
-    let users = state.store.list_users().map_err(store_err_resp)?;
+    let users = state.store.list_users().await.map_err(store_err_resp)?;
     Ok((StatusCode::OK, Json(json!({"ok": true, "users": users}))))
 }
 
@@ -88,6 +88,7 @@ pub async fn admin_rotate_key(
     let (user, api_key) = state
         .store
         .rotate_user_key(req.user_id.trim())
+        .await
         .map_err(store_err_resp)?;
     Ok((
         StatusCode::OK,
@@ -109,6 +110,7 @@ pub async fn admin_delete_user(
     let deleted = state
         .store
         .delete_user(req.user_id.trim())
+        .await
         .map_err(store_err_resp)?;
     if !deleted {
         return Err((
