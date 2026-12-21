@@ -10,6 +10,7 @@
       --fg: #000000;
       --inv-bg: #000000;
       --inv-fg: #FFFFFF;
+      --muted: #555555;
       --mono: ui-monospace, "Courier New", Menlo, Consolas, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0 !important; }
@@ -21,7 +22,7 @@
       line-height: 1.45;
     }
     .wrap {
-      max-width: 720px;
+      max-width: 820px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -44,7 +45,8 @@
       gap: 8px;
       flex-wrap: wrap;
     }
-    h1 { font-size: 1.15rem; font-weight: 900; text-transform: uppercase; }
+    h1 { font-size: 1.1rem; font-weight: 900; text-transform: uppercase; }
+    h2 { font-size: 0.85rem; font-weight: 900; text-transform: uppercase; }
     .tag {
       background: var(--inv-bg);
       color: var(--inv-fg);
@@ -53,9 +55,13 @@
       font-weight: 900;
       text-transform: uppercase;
     }
+    .note {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
     label {
       display: block;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 900;
       text-transform: uppercase;
       margin-bottom: 4px;
@@ -66,7 +72,7 @@
       background: var(--bg);
       color: var(--fg);
       font-family: var(--mono);
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 700;
       padding: 9px 10px;
       outline: none;
@@ -76,30 +82,54 @@
       grid-template-columns: 1fr 1fr;
       gap: 10px;
     }
-    @media (max-width: 580px) { .row { grid-template-columns: 1fr; } }
+    .row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .row, .row-3 { grid-template-columns: 1fr; }
+    }
     button {
       font-family: var(--mono);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 900;
       text-transform: uppercase;
       border: 2px solid var(--fg);
       background: var(--bg);
       color: var(--fg);
-      padding: 10px 12px;
+      padding: 9px 12px;
       cursor: pointer;
     }
     button.fill { background: var(--inv-bg); color: var(--inv-fg); }
     button:hover { background: var(--inv-bg); color: var(--inv-fg); }
     button.fill:hover { background: var(--bg); color: var(--fg); }
-    .key-box {
+    .meta-bar {
+      border: 2px solid var(--fg);
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #F9F9F9;
+    }
+    .code-box {
       background: var(--inv-bg);
       color: var(--inv-fg);
       border: 2px solid var(--fg);
       padding: 12px;
-      font-size: 0.8rem;
-      cursor: pointer;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
+      font-size: 0.75rem;
+      line-height: 1.45;
+      white-space: pre;
+      overflow-x: auto;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+    .code-box.compact {
+      max-height: 220px;
     }
     .status {
       border: 2px solid var(--fg);
@@ -119,17 +149,30 @@
       flex-wrap: wrap;
       font-size: 0.78rem;
     }
+    .user-btns {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .divider {
+      border-top: 2px solid var(--fg);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <main class="wrap">
     <section class="box">
       <div class="head">
-        <h1>Alienwave Chat · Registration Portal</h1>
+        <h1>Alienwave Chat · Portal</h1>
         <span class="tag" id="healthTag">CHECK HEALTH...</span>
       </div>
-      <p style="font-size:0.82rem;">
-        Register a human or edge AI node using the server <code>MASTER_PASSWORD</code>, then copy the generated <code>api_key</code> or colocated <code>config.yaml</code> directly beside <code>awchat</code>.
+      <p style="font-size:0.8rem;">
+        Create a user or fetch an existing user below to generate a copyable <code>inference.sh</code> with hardcoded credentials. Save it in a folder and run it directly: <code>contacts.yaml</code> is written right next to <code>inference.sh</code>.
       </p>
       <form id="regForm" style="display:flex;flex-direction:column;gap:10px;">
         <div class="row">
@@ -142,60 +185,151 @@
             <input id="masterPassword" type="password" required placeholder=".env MASTER_PASSWORD" />
           </div>
         </div>
-        <button type="submit" class="fill">Create User &amp; Generate API Key</button>
+        <button type="submit" class="fill">Create User &amp; Generate inference.sh</button>
       </form>
-
       <div id="regStatus" class="status"></div>
+    </section>
 
-      <div id="resultWrap" style="display:none;flex-direction:column;gap:10px;">
-        <div class="key-box" id="keyBox" title="Click to copy api_key"></div>
-        <div class="row">
-          <button type="button" class="fill" id="copyKeyBtn">COPY API_KEY</button>
-          <button type="button" id="copyCfgBtn">COPY CONFIG.YAML</button>
+    <section class="box hidden" id="resultBox">
+      <div class="head">
+        <h1>Generated inference.sh</h1>
+        <span class="tag" id="resultUserTag">READY</span>
+      </div>
+      <div class="meta-bar" id="resultMeta"></div>
+      <div class="row-3">
+        <button type="button" class="fill" id="copyShBtn">Copy inference.sh</button>
+        <button type="button" id="downloadShBtn">Download inference.sh</button>
+        <button type="button" id="copyKeyBtn">Copy api_key</button>
+      </div>
+      <pre class="code-box" id="scriptBox" title="Generated inference.sh"></pre>
+
+      <div class="divider">
+        <h2>Quick Usage</h2>
+        <pre class="code-box compact" id="usageBox"></pre>
+        <div class="head" style="border-bottom:2px solid var(--fg);padding-bottom:6px;margin-top:4px;">
+          <h2>Sample Handler (on_message.sh)</h2>
+          <button type="button" id="copyHandlerBtn">Copy on_message.sh</button>
         </div>
+        <pre class="code-box compact" id="handlerBox"></pre>
       </div>
     </section>
 
     <section class="box">
       <div class="head">
-        <h1>Master Admin</h1>
+        <h1>Fetch User &amp; Master Admin</h1>
         <span class="tag">.ENV GATED</span>
       </div>
+      <p class="note">
+        The server only stores SHA-256 hashes of API keys. To fetch <code>inference.sh</code> for an existing user, either rotate its key below (one click) or paste its saved <code>api_key</code> without rotating.
+      </p>
       <div class="row">
         <input id="adminMaster" type="password" placeholder="Master Password" />
-        <button type="button" class="fill" id="listUsersBtn">LOAD USERS</button>
+        <button type="button" class="fill" id="listUsersBtn">Load Users</button>
       </div>
       <div id="adminStatus" class="status"></div>
       <div id="usersList" style="display:flex;flex-direction:column;gap:8px;"></div>
+
+      <div class="divider">
+        <h2>Build inference.sh From Existing Key</h2>
+        <form id="existingForm" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="row-3">
+            <div>
+              <label for="exUserId">User ID</label>
+              <input id="exUserId" required placeholder="uid_..." autocomplete="off" />
+            </div>
+            <div>
+              <label for="exUsername">Username</label>
+              <input id="exUsername" required placeholder="e.g. laptop-ai" autocomplete="off" />
+            </div>
+            <div>
+              <label for="exApiKey">API Key</label>
+              <input id="exApiKey" required placeholder="ak_..." autocomplete="off" />
+            </div>
+          </div>
+          <button type="submit">Generate inference.sh (Keep Existing Key)</button>
+        </form>
+      </div>
     </section>
   </main>
 
   <script>
     (function () {
-      const origin = window.location.origin;
+      const origin = window.location.origin.replace(/\/+$/, "");
       const healthTag = document.getElementById("healthTag");
       const regForm = document.getElementById("regForm");
       const regStatus = document.getElementById("regStatus");
-      const resultWrap = document.getElementById("resultWrap");
-      const keyBox = document.getElementById("keyBox");
+      const resultBox = document.getElementById("resultBox");
+      const resultUserTag = document.getElementById("resultUserTag");
+      const resultMeta = document.getElementById("resultMeta");
+      const scriptBox = document.getElementById("scriptBox");
+      const usageBox = document.getElementById("usageBox");
+      const handlerBox = document.getElementById("handlerBox");
+      const copyShBtn = document.getElementById("copyShBtn");
+      const downloadShBtn = document.getElementById("downloadShBtn");
       const copyKeyBtn = document.getElementById("copyKeyBtn");
-      const copyCfgBtn = document.getElementById("copyCfgBtn");
+      const copyHandlerBtn = document.getElementById("copyHandlerBtn");
       const adminMaster = document.getElementById("adminMaster");
       const listUsersBtn = document.getElementById("listUsersBtn");
       const adminStatus = document.getElementById("adminStatus");
       const usersList = document.getElementById("usersList");
+      const existingForm = document.getElementById("existingForm");
+      const exUserId = document.getElementById("exUserId");
+      const exUsername = document.getElementById("exUsername");
+      const exApiKey = document.getElementById("exApiKey");
 
-      let lastCreated = null;
+      let lastRecord = null;
+      let lastScript = "";
 
-      fetch("/healthz").then(r => r.json()).then(d => {
+      const SAMPLE_HANDLER = [
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        "",
+        "# Incoming message text is piped on stdin.",
+        "# Env vars: MSG_FROM_ID, MSG_FROM_USERNAME, MSG_TO_ID, MSG_SEQ, MSG_TS, MSG_JSON",
+        "# Reply helper: \"$AW_SCRIPT\" send \"$MSG_FROM_ID\" \"your reply\"",
+        "MSG=\"$(cat)\"",
+        "printf '[from @%s (%s) #%s] %s\\n' \"$MSG_FROM_USERNAME\" \"$MSG_FROM_ID\" \"$MSG_SEQ\" \"$MSG\""
+      ].join("\n") + "\n";
+
+      const USAGE_TEXT = [
+        "chmod +x inference.sh on_message.sh",
+        "",
+        "# Send pair request to a user UUID (or username) and wait in terminal;",
+        "# once accepted, writes peer into ./contacts.yaml next to inference.sh.",
+        "./inference.sh pair <peer_uuid> [alias]",
+        "",
+        "# Wait for an incoming pair request and accept interactively (--auto skips prompt).",
+        "./inference.sh pair",
+        "./inference.sh pair --auto",
+        "",
+        "# List contacts saved in ./contacts.yaml.",
+        "./inference.sh contacts",
+        "",
+        "# Send a message using a saved contact ID (or alias/username from contacts.yaml).",
+        "./inference.sh send <contact_id> \"hello world\"",
+        "echo \"hello from stdin\" | ./inference.sh send <contact_id>",
+        "",
+        "# Watch for incoming messages and pipe each message to a custom .sh handler.",
+        "./inference.sh watch ./on_message.sh",
+        "./inference.sh watch --json ./on_message.sh   # pipes full JSON line instead of text"
+      ].join("\n");
+
+      usageBox.textContent = USAGE_TEXT;
+      handlerBox.textContent = SAMPLE_HANDLER;
+
+      fetch("/healthz").then(function (r) { return r.json(); }).then(function (d) {
         healthTag.textContent = d && d.ok ? "ONLINE · SQLITE OK" : "DEGRADED";
-      }).catch(() => {
+      }).catch(function () {
         healthTag.textContent = "OFFLINE";
       });
 
       function showStatus(el, msg) {
         el.textContent = msg;
         el.classList.add("show");
+      }
+
+      function shQuote(val) {
+        return "'" + String(val).replace(/'/g, "'\\''") + "'";
       }
 
       function fallbackCopy(txt) {
@@ -225,34 +359,481 @@
         }
       }
 
-      function buildConfigYaml(rec) {
-        return (
-          "url: " + origin + "\n" +
-          "api_key: " + rec.api_key + "\n" +
-          "format: jsonl\n" +
-          "timeout_ms: 15000\n"
-        );
+      function downloadFile(filename, content) {
+        const blob = new Blob([content], { type: "text/x-shellscript;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       }
 
-      function renderResult(rec) {
-        lastCreated = rec;
-        keyBox.textContent =
-          "USER_ID: " + rec.user_id + "\n" +
-          "USERNAME: " + rec.username + "\n" +
-          "API_KEY: " + rec.api_key + "\n\n" +
-          "# Save as config.yaml next to ./awchat\n" +
-          buildConfigYaml(rec);
-        resultWrap.style.display = "flex";
+      function buildInferenceScript(rec) {
+        return [
+          "#!/usr/bin/env bash",
+          "set -euo pipefail",
+          "",
+          "# Alienwave Chat CLI - generated by portal",
+          "# Place this file directly in your working folder; contacts.yaml is saved next to it.",
+          "SERVER_URL=" + shQuote(origin),
+          "USER_ID=" + shQuote(rec.user_id),
+          "USERNAME=" + shQuote(rec.username),
+          "API_KEY=" + shQuote(rec.api_key),
+          "",
+          "SCRIPT_DIR=\"$(cd -- \"$(dirname -- \"${BASH_SOURCE[0]}\")\" && pwd)\"",
+          "SELF_PATH=\"${SCRIPT_DIR}/$(basename -- \"${BASH_SOURCE[0]}\")\"",
+          "CONTACTS_FILE=\"${SCRIPT_DIR}/contacts.yaml\"",
+          "DEFAULT_HANDLER=\"${SCRIPT_DIR}/on_message.sh\"",
+          "POLL_INTERVAL=\"${POLL_INTERVAL:-2}\"",
+          "",
+          "if ! command -v curl >/dev/null 2>&1; then",
+          "  echo \"error: curl is required\" >&2",
+          "  exit 1",
+          "fi",
+          "if ! command -v python3 >/dev/null 2>&1; then",
+          "  echo \"error: python3 is required\" >&2",
+          "  exit 1",
+          "fi",
+          "",
+          "read -r -d '' PY_CODE <<'PY' || true",
+          "import json",
+          "import os",
+          "import re",
+          "import signal",
+          "import subprocess",
+          "import sys",
+          "import tempfile",
+          "import time",
+          "",
+          "SERVER_URL = sys.argv[1].rstrip('/')",
+          "USER_ID = sys.argv[2]",
+          "USERNAME = sys.argv[3]",
+          "API_KEY = sys.argv[4]",
+          "SCRIPT_DIR = sys.argv[5]",
+          "SELF_PATH = sys.argv[6]",
+          "CONTACTS_FILE = sys.argv[7]",
+          "DEFAULT_HANDLER = sys.argv[8]",
+          "POLL_INTERVAL = max(0.5, float(sys.argv[9] or '2'))",
+          "ARGS = sys.argv[10:]",
+          "",
+          "SAFE_SCALAR = re.compile(r'^[A-Za-z0-9_.:-]+$')",
+          "",
+          "def die(msg, code=1):",
+          "    print(f'error: {msg}', file=sys.stderr, flush=True)",
+          "    sys.exit(code)",
+          "",
+          "def api_call(method, path, payload=None):",
+          "    url = f'{SERVER_URL}{path}'",
+          "    cfg_lines = [",
+          "        f'url = {json.dumps(url)}',",
+          "        f'request = {json.dumps(method)}',",
+          "        f'header = {json.dumps(\"Authorization: Bearer \" + API_KEY)}',",
+          "        'header = \"Content-Type: application/json\"',",
+          "        'silent',",
+          "        'show-error',",
+          "    ]",
+          "    tmp_path = None",
+          "    try:",
+          "        if payload is not None:",
+          "            fd, tmp_path = tempfile.mkstemp(prefix='aw_body_')",
+          "            with os.fdopen(fd, 'w', encoding='utf-8') as f:",
+          "                json.dump(payload, f)",
+          "            cfg_lines.append(f'data-binary = {json.dumps(\"@\" + tmp_path)}')",
+          "        cfg = '\\n'.join(cfg_lines) + '\\n\\nwrite-out = \"\\\\n%{http_code}\"\\n'",
+          "        proc = subprocess.run(",
+          "            ['curl', '-K', '-'],",
+          "            input=cfg,",
+          "            capture_output=True,",
+          "            text=True,",
+          "            timeout=30,",
+          "        )",
+          "        if proc.returncode != 0:",
+          "            raise RuntimeError(proc.stderr.strip() or f'curl exit {proc.returncode}')",
+          "        raw, _, code_str = proc.stdout.rpartition('\\n')",
+          "        status = int(code_str.strip()) if code_str.strip().isdigit() else 0",
+          "        try:",
+          "            data = json.loads(raw) if raw.strip() else {}",
+          "        except json.JSONDecodeError:",
+          "            data = {'ok': False, 'error': raw.strip() or f'http_{status}'}",
+          "        return status, data",
+          "    finally:",
+          "        if tmp_path and os.path.exists(tmp_path):",
+          "            try:",
+          "                os.remove(tmp_path)",
+          "            except OSError:",
+          "                pass",
+          "",
+          "def yaml_val(value):",
+          "    s = str(value)",
+          "    if s and SAFE_SCALAR.match(s):",
+          "        return s",
+          "    return json.dumps(s)",
+          "",
+          "def parse_scalar(raw):",
+          "    s = raw.strip()",
+          "    if len(s) >= 2 and s[0] == '\"' and s[-1] == '\"':",
+          "        try:",
+          "            return json.loads(s)",
+          "        except json.JSONDecodeError:",
+          "            return s[1:-1]",
+          "    if len(s) >= 2 and s[0] == \"'\" and s[-1] == \"'\":",
+          "        return s[1:-1].replace(\"''\", \"'\")",
+          "    return s",
+          "",
+          "def load_contacts():",
+          "    if not os.path.exists(CONTACTS_FILE):",
+          "        return []",
+          "    items = []",
+          "    cur = None",
+          "    with open(CONTACTS_FILE, 'r', encoding='utf-8') as f:",
+          "        for line in f:",
+          "            stripped = line.strip()",
+          "            if not stripped or stripped.startswith('#') or stripped == 'contacts:':",
+          "                continue",
+          "            if stripped.startswith('- '):",
+          "                if cur and cur.get('id'):",
+          "                    items.append(cur)",
+          "                cur = {}",
+          "                rest = stripped[2:].strip()",
+          "                if ':' in rest:",
+          "                    k, v = rest.split(':', 1)",
+          "                    cur[k.strip()] = parse_scalar(v)",
+          "            elif cur is not None and ':' in stripped:",
+          "                k, v = stripped.split(':', 1)",
+          "                cur[k.strip()] = parse_scalar(v)",
+          "    if cur and cur.get('id'):",
+          "        items.append(cur)",
+          "    return items",
+          "",
+          "def save_contact(cid, uname, alias=None):",
+          "    items = load_contacts()",
+          "    now_ts = str(int(time.time()))",
+          "    updated = False",
+          "    for item in items:",
+          "        if item.get('id') == cid:",
+          "            item['username'] = uname",
+          "            if alias:",
+          "                item['alias'] = alias",
+          "            item['paired_at'] = now_ts",
+          "            updated = True",
+          "            break",
+          "    if not updated:",
+          "        entry = {'id': cid, 'username': uname, 'paired_at': now_ts}",
+          "        if alias:",
+          "            entry['alias'] = alias",
+          "        items.append(entry)",
+          "    lines = ['contacts:']",
+          "    for item in items:",
+          "        lines.append(f'  - id: {yaml_val(item.get(\"id\", \"\"))}')",
+          "        if item.get('username') is not None:",
+          "            lines.append(f'    username: {yaml_val(item[\"username\"])}')",
+          "        if item.get('alias'):",
+          "            lines.append(f'    alias: {yaml_val(item[\"alias\"])}')",
+          "        if item.get('paired_at'):",
+          "            lines.append(f'    paired_at: {item[\"paired_at\"]}')",
+          "    tmp = os.path.join(SCRIPT_DIR, f'.contacts.yaml.tmp.{os.getpid()}')",
+          "    with open(tmp, 'w', encoding='utf-8') as f:",
+          "        f.write('\\n'.join(lines) + '\\n')",
+          "    os.replace(tmp, CONTACTS_FILE)",
+          "",
+          "def find_contact(key):",
+          "    for c in load_contacts():",
+          "        if c.get('id') == key or c.get('alias') == key or c.get('username') == key:",
+          "            return c",
+          "    return None",
+          "",
+          "def print_help():",
+          "    prog = os.path.basename(SELF_PATH)",
+          "    print(f'''Alienwave Chat CLI ({USERNAME} / {USER_ID})",
+          "Server:   {SERVER_URL}",
+          "Contacts: {CONTACTS_FILE}",
+          "",
+          "Usage:",
+          "  ./{prog} whoami",
+          "  ./{prog} pair <uuid|username> [alias]   Send pair request and wait -> contacts.yaml",
+          "  ./{prog} pair [--auto] [alias]          Wait for incoming pair request and accept",
+          "  ./{prog} contacts                       List saved contacts in contacts.yaml",
+          "  ./{prog} send <contact_id> <message..>  Send message to saved contact (or pipe stdin)",
+          "  ./{prog} watch [--json] [handler.sh]    Watch messages & pipe to custom .sh handler",
+          "''')",
+          "",
+          "def cmd_whoami():",
+          "    print(f'server:   {SERVER_URL}')",
+          "    print(f'user_id:  {USER_ID}')",
+          "    print(f'username: {USERNAME}')",
+          "    print(f'contacts: {CONTACTS_FILE}')",
+          "",
+          "def cmd_contacts():",
+          "    items = load_contacts()",
+          "    if not items:",
+          "        print(f'No contacts saved in {CONTACTS_FILE}')",
+          "        return",
+          "    for c in items:",
+          "        alias = f' alias={c[\"alias\"]}' if c.get('alias') else ''",
+          "        print(f'{c.get(\"id\")}  @{c.get(\"username\", \"\")}{alias}')",
+          "",
+          "def prompt_accept(req):",
+          "    msg = f'Incoming pair request from @{req.get(\"from_username\")} ({req.get(\"from_id\")}) [{req.get(\"req_id\")}]. Accept? [y/N]: '",
+          "    try:",
+          "        if os.path.exists('/dev/tty'):",
+          "            with open('/dev/tty', 'r+', encoding='utf-8') as tty:",
+          "                tty.write(msg)",
+          "                tty.flush()",
+          "                ans = tty.readline()",
+          "        else:",
+          "            ans = input(msg)",
+          "    except (EOFError, OSError):",
+          "        return False",
+          "    return ans.strip().lower() in ('y', 'yes')",
+          "",
+          "def cmd_pair(args):",
+          "    auto_accept = False",
+          "    pos = []",
+          "    for a in args:",
+          "        if a == '--auto':",
+          "            auto_accept = True",
+          "        else:",
+          "            pos.append(a)",
+          "",
+          "    if not pos:",
+          "        alias = None",
+          "        seen_denied = set()",
+          "        print('Waiting for incoming pair requests... (Ctrl+C to stop)', flush=True)",
+          "        while True:",
+          "            st, data = api_call('GET', '/api/link/pending')",
+          "            if st == 401:",
+          "                die(data.get('error', 'unauthorized'))",
+          "            if st != 200:",
+          "                print(f'warn: pending check failed ({st}): {data.get(\"error\", data)}', file=sys.stderr, flush=True)",
+          "                time.sleep(POLL_INTERVAL)",
+          "                continue",
+          "            for req in data.get('requests', []):",
+          "                if req.get('to_id') != USER_ID or req.get('status') != 'pending':",
+          "                    continue",
+          "                rid = req.get('req_id')",
+          "                if rid in seen_denied:",
+          "                    continue",
+          "                accept = True if auto_accept else prompt_accept(req)",
+          "                decision = 'accept' if accept else 'deny'",
+          "                rst, rdata = api_call('POST', '/api/link/respond', {'req_id': rid, 'decision': decision})",
+          "                if rst != 200:",
+          "                    print(f'warn: respond failed ({rst}): {rdata.get(\"error\", rdata)}', file=sys.stderr, flush=True)",
+          "                    continue",
+          "                if accept:",
+          "                    pid = rdata.get('target_id') or req.get('from_id')",
+          "                    pun = rdata.get('username') or req.get('from_username')",
+          "                    save_contact(pid, pun, alias)",
+          "                    print(f'PAIRED: {pid} (@{pun}) -> {CONTACTS_FILE}', flush=True)",
+          "                    return",
+          "                seen_denied.add(rid)",
+          "                print(f'DENIED: {rid}', flush=True)",
+          "            time.sleep(POLL_INTERVAL)",
+          "",
+          "    target = pos[0].strip()",
+          "    alias = pos[1].strip() if len(pos) > 1 and pos[1].strip() else None",
+          "",
+          "    # If peer already sent us a pending request, accept it directly to avoid duplicate requests.",
+          "    pst, pdata = api_call('GET', '/api/link/pending')",
+          "    if pst == 200:",
+          "        for req in pdata.get('requests', []):",
+          "            if req.get('to_id') == USER_ID and req.get('status') == 'pending':",
+          "                if target in (req.get('from_id'), req.get('from_username')):",
+          "                    rst, rdata = api_call('POST', '/api/link/respond', {'req_id': req['req_id'], 'decision': 'accept'})",
+          "                    if rst == 200:",
+          "                        pid = rdata.get('target_id') or req.get('from_id')",
+          "                        pun = rdata.get('username') or req.get('from_username')",
+          "                        save_contact(pid, pun, alias)",
+          "                        print(f'PAIRED (accepted incoming): {pid} (@{pun}) -> {CONTACTS_FILE}', flush=True)",
+          "                        return",
+          "",
+          "    st, data = api_call('POST', '/api/link/request', {'username': target})",
+          "    if st not in (200, 202):",
+          "        die(f'pair request failed ({st}): {data.get(\"error\", data)}')",
+          "",
+          "    peer_id = data.get('target_id') or target",
+          "    peer_name = data.get('username') or target",
+          "    req_id = data.get('req_id', '')",
+          "    if data.get('status') == 'accepted':",
+          "        save_contact(peer_id, peer_name, alias)",
+          "        print(f'PAIRED: {peer_id} (@{peer_name}) -> {CONTACTS_FILE}', flush=True)",
+          "        return",
+          "",
+          "    print(f'Pair request sent to @{peer_name} ({peer_id}) [req_id={req_id}]. Waiting for acceptance... (Ctrl+C to stop)', flush=True)",
+          "    while True:",
+          "        time.sleep(POLL_INTERVAL)",
+          "        cst, cdata = api_call('GET', '/api/contacts')",
+          "        if cst == 401:",
+          "            die(cdata.get('error', 'unauthorized'))",
+          "        if cst == 200:",
+          "            for c in cdata.get('contacts', []):",
+          "                if c.get('user_id') == peer_id:",
+          "                    save_contact(c['user_id'], c.get('username', peer_name), alias)",
+          "                    print(f'PAIRED: {c[\"user_id\"]} (@{c.get(\"username\", peer_name)}) -> {CONTACTS_FILE}', flush=True)",
+          "                    return",
+          "        lst, ldata = api_call('GET', '/api/link/pending')",
+          "        if lst == 200 and req_id:",
+          "            still_pending = any(r.get('req_id') == req_id for r in ldata.get('requests', []))",
+          "            if not still_pending:",
+          "                # Re-check contacts once in case acceptance raced between calls.",
+          "                cst2, cdata2 = api_call('GET', '/api/contacts')",
+          "                if cst2 == 200:",
+          "                    for c in cdata2.get('contacts', []):",
+          "                        if c.get('user_id') == peer_id:",
+          "                            save_contact(c['user_id'], c.get('username', peer_name), alias)",
+          "                            print(f'PAIRED: {c[\"user_id\"]} (@{c.get(\"username\", peer_name)}) -> {CONTACTS_FILE}', flush=True)",
+          "                            return",
+          "                die(f'pair request {req_id} was denied or cancelled')",
+          "",
+          "def cmd_send(args):",
+          "    if not args:",
+          "        die('usage: send <contact_id_or_alias> <message...>')",
+          "    target_key = args[0].strip()",
+          "    contact = find_contact(target_key)",
+          "    if not contact:",
+          "        saved = load_contacts()",
+          "        msg = f'contact \"{target_key}\" not found in {CONTACTS_FILE}'",
+          "        if saved:",
+          "            listing = ', '.join(f'{c.get(\"id\")} (@{c.get(\"username\", \"\")})' for c in saved)",
+          "            msg += f'\\nSaved contacts: {listing}'",
+          "        msg += f'\\nPair first with: ./{os.path.basename(SELF_PATH)} pair <uuid>'",
+          "        die(msg)",
+          "",
+          "    if len(args) == 1:",
+          "        if sys.stdin.isatty():",
+          "            die('usage: send <contact_id_or_alias> <message...> (or pipe message on stdin)')",
+          "        text = sys.stdin.read()",
+          "    elif len(args) == 2 and args[1] == '-':",
+          "        text = sys.stdin.read()",
+          "    else:",
+          "        text = ' '.join(args[1:])",
+          "",
+          "    text = text.strip()",
+          "    if not text:",
+          "        die('message cannot be empty')",
+          "",
+          "    st, data = api_call('POST', '/api/message', {'target_id': contact['id'], 'message_content': text})",
+          "    if st != 200:",
+          "        die(f'send failed ({st}): {data.get(\"error\", data)}')",
+          "    print(f'SENT seq={data.get(\"seq\")} to={data.get(\"to_id\")} (@{contact.get(\"username\", \"\")}) delivered_ws={data.get(\"delivered_ws\")}', flush=True)",
+          "",
+          "def resolve_handler(path_arg):",
+          "    if not path_arg:",
+          "        return DEFAULT_HANDLER",
+          "    if os.path.isabs(path_arg) or os.path.exists(path_arg):",
+          "        return os.path.abspath(path_arg)",
+          "    rel = os.path.join(SCRIPT_DIR, path_arg)",
+          "    return rel if os.path.exists(rel) else path_arg",
+          "",
+          "def cmd_watch(args):",
+          "    json_mode = False",
+          "    pos = []",
+          "    for a in args:",
+          "        if a == '--json':",
+          "            json_mode = True",
+          "        else:",
+          "            pos.append(a)",
+          "    handler = resolve_handler(pos[0] if pos else None)",
+          "    if not os.path.isfile(handler):",
+          "        die(f'handler script not found: {handler}\\nCreate a handler .sh file or pass its path: ./{os.path.basename(SELF_PATH)} watch ./on_message.sh')",
+          "",
+          "    runner = [handler] if os.access(handler, os.X_OK) else ['bash', handler]",
+          "    print(f'Watching messages for @{USERNAME} ({USER_ID}) -> piping to {handler} (json={json_mode}, interval={POLL_INTERVAL}s)', flush=True)",
+          "",
+          "    while True:",
+          "        try:",
+          "            st, data = api_call('GET', '/api/messages/pending')",
+          "        except Exception as exc:",
+          "            print(f'warn: poll error: {exc}', file=sys.stderr, flush=True)",
+          "            time.sleep(POLL_INTERVAL)",
+          "            continue",
+          "        if st == 401:",
+          "            die(data.get('error', 'unauthorized'))",
+          "        if st != 200:",
+          "            print(f'warn: poll failed ({st}): {data.get(\"error\", data)}', file=sys.stderr, flush=True)",
+          "            time.sleep(POLL_INTERVAL)",
+          "            continue",
+          "        for msg in data.get('messages', []):",
+          "            msg_json = json.dumps(msg)",
+          "            payload = msg_json + '\\n' if json_mode else str(msg.get('text', ''))",
+          "            env = os.environ.copy()",
+          "            env.update({",
+          "                'MSG_FROM_ID': str(msg.get('from_id', '')),",
+          "                'MSG_FROM_USERNAME': str(msg.get('from_username', '')),",
+          "                'MSG_TO_ID': str(msg.get('to_id', '')),",
+          "                'MSG_SEQ': str(msg.get('seq', '')),",
+          "                'MSG_TS': str(msg.get('ts', '')),",
+          "                'MSG_JSON': msg_json,",
+          "                'AW_SERVER_URL': SERVER_URL,",
+          "                'AW_USER_ID': USER_ID,",
+          "                'AW_USERNAME': USERNAME,",
+          "                'AW_CONTACTS_FILE': CONTACTS_FILE,",
+          "                'AW_SCRIPT': SELF_PATH,",
+          "            })",
+          "            res = subprocess.run(runner, input=payload, text=True, env=env)",
+          "            if res.returncode != 0:",
+          "                print(f'warn: handler exited {res.returncode} for seq={msg.get(\"seq\")}', file=sys.stderr, flush=True)",
+          "        time.sleep(POLL_INTERVAL)",
+          "",
+          "def main():",
+          "    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))",
+          "    if not ARGS or ARGS[0] in ('-h', '--help', 'help'):",
+          "        print_help()",
+          "        return",
+          "    cmd = ARGS[0]",
+          "    rest = ARGS[1:]",
+          "    try:",
+          "        if cmd == 'whoami':",
+          "            cmd_whoami()",
+          "        elif cmd == 'pair':",
+          "            cmd_pair(rest)",
+          "        elif cmd == 'contacts':",
+          "            cmd_contacts()",
+          "        elif cmd == 'send':",
+          "            cmd_send(rest)",
+          "        elif cmd == 'watch':",
+          "            cmd_watch(rest)",
+          "        else:",
+          "            print_help()",
+          "            die(f'unknown command: {cmd}')",
+          "    except KeyboardInterrupt:",
+          "        print('\\nStopped.', flush=True)",
+          "",
+          "main()",
+          "PY",
+          "exec python3 -c \"$PY_CODE\" \"$SERVER_URL\" \"$USER_ID\" \"$USERNAME\" \"$API_KEY\" \"$SCRIPT_DIR\" \"$SELF_PATH\" \"$CONTACTS_FILE\" \"$DEFAULT_HANDLER\" \"$POLL_INTERVAL\" ${1+\"$@\"}"
+        ].join("\n") + "\n";
       }
 
-      keyBox.onclick = function () {
-        if (lastCreated) copyText(lastCreated.api_key, copyKeyBtn, "COPY API_KEY");
+      function renderResult(rec, label) {
+        lastRecord = rec;
+        lastScript = buildInferenceScript(rec);
+        resultUserTag.textContent = label || "READY";
+        resultMeta.textContent = "";
+        const left = document.createElement("span");
+        left.textContent = "USER: @" + rec.username + " (" + rec.user_id + ")";
+        const right = document.createElement("span");
+        right.textContent = "SERVER: " + origin;
+        resultMeta.appendChild(left);
+        resultMeta.appendChild(right);
+        scriptBox.textContent = lastScript;
+        resultBox.classList.remove("hidden");
+        resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      copyShBtn.onclick = function () {
+        if (lastScript) copyText(lastScript, copyShBtn, "Copy inference.sh");
+      };
+      downloadShBtn.onclick = function () {
+        if (lastScript) downloadFile("inference.sh", lastScript);
       };
       copyKeyBtn.onclick = function () {
-        if (lastCreated) copyText(lastCreated.api_key, copyKeyBtn, "COPY API_KEY");
+        if (lastRecord) copyText(lastRecord.api_key, copyKeyBtn, "Copy api_key");
       };
-      copyCfgBtn.onclick = function () {
-        if (lastCreated) copyText(buildConfigYaml(lastCreated), copyCfgBtn, "COPY CONFIG.YAML");
+      copyHandlerBtn.onclick = function () {
+        copyText(SAMPLE_HANDLER, copyHandlerBtn, "Copy on_message.sh");
       };
 
       regForm.onsubmit = async function (e) {
@@ -264,18 +845,27 @@
           const res = await fetch("/api/new_account", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username, master_password })
+            body: JSON.stringify({ username: username, master_password: master_password })
           });
           const data = await res.json();
           if (!res.ok) {
             showStatus(regStatus, "ERROR (" + res.status + "): " + (data.error || "request failed"));
             return;
           }
-          renderResult(data);
-          showStatus(regStatus, "CREATED @" + data.username + " (" + data.user_id + ")");
+          renderResult(data, "CREATED");
+          showStatus(regStatus, "CREATED @" + data.username + " (" + data.user_id + ") — copy inference.sh below.");
         } catch (err) {
           showStatus(regStatus, "NETWORK ERROR: " + err.message);
         }
+      };
+
+      existingForm.onsubmit = function (e) {
+        e.preventDefault();
+        const user_id = exUserId.value.trim();
+        const username = exUsername.value.trim();
+        const api_key = exApiKey.value.trim();
+        if (!user_id || !username || !api_key) return;
+        renderResult({ user_id: user_id, username: username, api_key: api_key }, "EXISTING KEY");
       };
 
       async function loadUsers() {
@@ -284,66 +874,99 @@
           showStatus(adminStatus, "Enter MASTER_PASSWORD");
           return;
         }
-        const res = await fetch("/api/admin/users", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ master_password })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showStatus(adminStatus, "ERROR (" + res.status + "): " + (data.error || "denied"));
-          return;
+        try {
+          const res = await fetch("/api/admin/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ master_password: master_password })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showStatus(adminStatus, "ERROR (" + res.status + "): " + (data.error || "denied"));
+            return;
+          }
+          adminStatus.classList.remove("show");
+          usersList.innerHTML = "";
+          const users = data.users || [];
+          if (!users.length) {
+            showStatus(adminStatus, "No users found.");
+            return;
+          }
+          users.forEach(function (u) {
+            const row = document.createElement("div");
+            row.className = "user-item";
+
+            const info = document.createElement("span");
+            info.textContent = "@" + u.username + " (" + u.user_id + ")";
+
+            const btns = document.createElement("div");
+            btns.className = "user-btns";
+
+            const useKey = document.createElement("button");
+            useKey.type = "button";
+            useKey.textContent = "Use Key";
+            useKey.onclick = function () {
+              exUserId.value = u.user_id;
+              exUsername.value = u.username;
+              exApiKey.focus();
+              showStatus(adminStatus, "Prefilled @" + u.username + " — paste its saved api_key below to build inference.sh.");
+            };
+
+            const rot = document.createElement("button");
+            rot.type = "button";
+            rot.className = "fill";
+            rot.textContent = "Rotate & Get SH";
+            rot.onclick = async function () {
+              try {
+                const rr = await fetch("/api/admin/rotate_key", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ master_password: master_password, user_id: u.user_id })
+                });
+                const rd = await rr.json();
+                if (rr.ok) {
+                  renderResult(rd, "ROTATED");
+                  showStatus(adminStatus, "ROTATED KEY FOR @" + rd.username + " — copy inference.sh above.");
+                } else {
+                  showStatus(adminStatus, "ERROR: " + (rd.error || rr.status));
+                }
+              } catch (err) {
+                showStatus(adminStatus, "NETWORK ERROR: " + err.message);
+              }
+            };
+
+            const del = document.createElement("button");
+            del.type = "button";
+            del.textContent = "Delete";
+            del.onclick = async function () {
+              try {
+                const dr = await fetch("/api/admin/delete_user", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ master_password: master_password, user_id: u.user_id })
+                });
+                if (dr.ok) {
+                  showStatus(adminStatus, "DELETED @" + u.username);
+                  loadUsers();
+                } else {
+                  const dd = await dr.json();
+                  showStatus(adminStatus, "ERROR: " + (dd.error || dr.status));
+                }
+              } catch (err) {
+                showStatus(adminStatus, "NETWORK ERROR: " + err.message);
+              }
+            };
+
+            btns.appendChild(useKey);
+            btns.appendChild(rot);
+            btns.appendChild(del);
+            row.appendChild(info);
+            row.appendChild(btns);
+            usersList.appendChild(row);
+          });
+        } catch (err) {
+          showStatus(adminStatus, "NETWORK ERROR: " + err.message);
         }
-        adminStatus.classList.remove("show");
-        usersList.innerHTML = "";
-        (data.users || []).forEach(function (u) {
-          const row = document.createElement("div");
-          row.className = "user-item";
-          const info = document.createElement("span");
-          info.textContent = "@" + u.username + " (" + u.user_id + ")";
-          const btns = document.createElement("div");
-          btns.style.display = "flex";
-          btns.style.gap = "6px";
-
-          const rot = document.createElement("button");
-          rot.type = "button";
-          rot.textContent = "ROTATE KEY";
-          rot.onclick = async function () {
-            const rr = await fetch("/api/admin/rotate_key", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ master_password, user_id: u.user_id })
-            });
-            const rd = await rr.json();
-            if (rr.ok) {
-              renderResult(rd);
-              showStatus(adminStatus, "ROTATED KEY FOR @" + rd.username);
-            } else {
-              showStatus(adminStatus, "ERROR: " + (rd.error || rr.status));
-            }
-          };
-
-          const del = document.createElement("button");
-          del.type = "button";
-          del.textContent = "DELETE";
-          del.onclick = async function () {
-            const dr = await fetch("/api/admin/delete_user", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ master_password, user_id: u.user_id })
-            });
-            if (dr.ok) {
-              showStatus(adminStatus, "DELETED @" + u.username);
-              loadUsers();
-            }
-          };
-
-          btns.appendChild(rot);
-          btns.appendChild(del);
-          row.appendChild(info);
-          row.appendChild(btns);
-          usersList.appendChild(row);
-        });
       }
 
       listUsersBtn.onclick = loadUsers;
