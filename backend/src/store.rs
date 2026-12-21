@@ -4,12 +4,21 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{PgPool, Row};
+use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+const MAX_AUTH_CACHE_ENTRIES: usize = 10_000;
+
 #[derive(Clone)]
-pub enum Store {
+pub struct Store {
+    backend: StoreBackend,
+    auth_cache: Arc<RwLock<HashMap<String, UserRecord>>>,
+}
+
+#[derive(Clone)]
+enum StoreBackend {
     Sqlite(Arc<Mutex<Connection>>),
     Postgres(PgPool),
 }
@@ -178,17 +187,39 @@ impl Store {
             .await
             .map_err(|e| StoreError::Db(format!("postgres connect failed: {e}")))?;
         Self::init_postgres(&pool).await?;
-        Ok(Self::Postgres(pool))
+        Ok(Self::from_backend(StoreBackend::Postgres(pool)))
+    }
+
+    fn from_backend(backend: StoreBackend) -> Self {
+        Self {
+            backend,
+            auth_cache: Arc::new(RwLock::new(HashMap::new())),
+        }
+    }
+
+    fn cache_insert(&self, key_hash: String, user: UserRecord) {
+        if let Ok(mut guard) = self.auth_cache.write() {
+            if guard.len() >= MAX_AUTH_CACHE_ENTRIES {
+                guard.clear();
+            }
+            guard.insert(key_hash, user);
+        }
+    }
+
+    fn cache_evict_user(&self, user_id: &str) {
+        if let Ok(mut guard) = self.auth_cache.write() {
+            guard.retain(|_, u| u.user_id != user_id);
+        }
     }
 
     pub fn is_postgres(&self) -> bool {
-        matches!(self, Self::Postgres(_))
+        matches!(self.backend, StoreBackend::Postgres(_))
     }
 
     pub fn backend_name(&self) -> &'static str {
-        match self {
-            Self::Sqlite(_) => "sqlite",
-            Self::Postgres(_) => "postgres",
+        match self.backend {
+            StoreBackend::Sqlite(_) => "sqlite",
+            StoreBackend::Postgres(_) => "postgres",
         }
     }
 
@@ -221,7 +252,7 @@ impl Store {
              );
              CREATE INDEX IF NOT EXISTS idx_messages_to_deliv ON messages(to_user_id, delivered, seq);",
         )?;
-        Ok(Self::Sqlite(Arc::new(Mutex::new(conn))))
+        Ok(Self::from_backend(StoreBackend::Sqlite(Arc::new(Mutex::new(conn)))))
     }
 
     async fn init_postgres(pool: &PgPool) -> Result<(), StoreError> {
@@ -259,14 +290,14 @@ impl Store {
     }
 
     pub async fn health_check(&self) -> bool {
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let Ok(guard) = conn.lock() else {
                     return false;
                 };
                 guard.query_row("SELECT 1", [], |r| r.get::<_, i64>(0)).is_ok()
             }
-            Self::Postgres(pool) => sqlx::query("SELECT 1").execute(pool).await.is_ok(),
+            StoreBackend::Postgres(pool) => sqlx::query("SELECT 1").execute(pool).await.is_ok(),
         }
     }
 
@@ -280,8 +311,8 @@ impl Store {
         let key_hash = hash_api_key(&api_key);
         let ts = now_unix();
 
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let exists: Option<String> = conn
                     .query_row(
@@ -298,7 +329,7 @@ impl Store {
                     params![user_id, username, key_hash, ts],
                 )?;
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let exists = sqlx::query("SELECT user_id FROM users WHERE LOWER(username) = LOWER($1)")
                     .bind(username)
                     .fetch_optional(pool)
@@ -326,14 +357,13 @@ impl Store {
             }
         }
 
-        Ok((
-            UserRecord {
-                user_id,
-                username: username.to_string(),
-                created_at: ts,
-            },
-            api_key,
-        ))
+        let user = UserRecord {
+            user_id,
+            username: username.to_string(),
+            created_at: ts,
+        };
+        self.cache_insert(key_hash, user.clone());
+        Ok((user, api_key))
     }
 
     pub async fn auth_by_key(&self, api_key: &str) -> Result<Option<UserRecord>, StoreError> {
@@ -343,8 +373,14 @@ impl Store {
         }
         let hash = hash_api_key(key);
 
-        match self {
-            Self::Sqlite(conn) => {
+        if let Ok(guard) = self.auth_cache.read() {
+            if let Some(user) = guard.get(&hash) {
+                return Ok(Some(user.clone()));
+            }
+        }
+
+        let user = match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 conn.query_row(
                     "SELECT user_id, username, created_at FROM users WHERE api_key_hash = ?1",
@@ -358,27 +394,32 @@ impl Store {
                     },
                 )
                 .optional()
-                .map_err(StoreError::from)
+                .map_err(StoreError::from)?
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let row = sqlx::query(
                     "SELECT user_id, username, created_at FROM users WHERE api_key_hash = $1",
                 )
                 .bind(&hash)
                 .fetch_optional(pool)
                 .await?;
-                Ok(row.map(|r| UserRecord {
+                row.map(|r| UserRecord {
                     user_id: r.get::<String, _>(0),
                     username: r.get::<String, _>(1),
                     created_at: r.get::<i64, _>(2),
-                }))
+                })
             }
+        };
+
+        if let Some(ref u) = user {
+            self.cache_insert(hash, u.clone());
         }
+        Ok(user)
     }
 
     pub async fn list_users(&self) -> Result<Vec<UserRecord>, StoreError> {
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let mut stmt = conn.prepare(
                     "SELECT user_id, username, created_at FROM users ORDER BY created_at ASC, username ASC",
@@ -396,7 +437,7 @@ impl Store {
                 }
                 Ok(out)
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let rows = sqlx::query(
                     "SELECT user_id, username, created_at FROM users ORDER BY created_at ASC, username ASC",
                 )
@@ -418,8 +459,8 @@ impl Store {
         let new_key = random_token("ak_", 16);
         let new_hash = hash_api_key(&new_key);
 
-        match self {
-            Self::Sqlite(conn) => {
+        let user = match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let user: Option<UserRecord> = conn
                     .query_row(
@@ -439,9 +480,9 @@ impl Store {
                     "UPDATE users SET api_key_hash = ?1 WHERE user_id = ?2",
                     params![new_hash, user_id],
                 )?;
-                Ok((user, new_key))
+                user
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let row = sqlx::query(
                     "SELECT user_id, username, created_at FROM users WHERE user_id = $1",
                 )
@@ -459,26 +500,34 @@ impl Store {
                     .bind(user_id)
                     .execute(pool)
                     .await?;
-                Ok((user, new_key))
+                user
             }
-        }
+        };
+
+        self.cache_evict_user(&user.user_id);
+        self.cache_insert(new_hash, user.clone());
+        Ok((user, new_key))
     }
 
     pub async fn delete_user(&self, user_id: &str) -> Result<bool, StoreError> {
-        match self {
-            Self::Sqlite(conn) => {
+        let deleted = match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let n = conn.execute("DELETE FROM users WHERE user_id = ?1", params![user_id])?;
-                Ok(n > 0)
+                n > 0
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let res = sqlx::query("DELETE FROM users WHERE user_id = $1")
                     .bind(user_id)
                     .execute(pool)
                     .await?;
-                Ok(res.rows_affected() > 0)
+                res.rows_affected() > 0
             }
+        };
+        if deleted {
+            self.cache_evict_user(user_id);
         }
+        Ok(deleted)
     }
 
     pub async fn request_link(
@@ -487,8 +536,8 @@ impl Store {
         target_username: &str,
     ) -> Result<(LinkRecord, bool), StoreError> {
         let target_name = target_username.trim();
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let target: Option<UserRecord> = conn
                     .query_row(
@@ -563,7 +612,7 @@ impl Store {
                     true,
                 ))
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let row = sqlx::query(
                     "SELECT user_id, username, created_at FROM users WHERE LOWER(username) = LOWER($1) OR user_id = $1",
                 )
@@ -658,8 +707,8 @@ impl Store {
         let new_status = if accept { "accepted" } else { "denied" };
         let ts = now_unix();
 
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let row: Option<(String, String, String, String, String)> = conn
                     .query_row(
@@ -694,7 +743,7 @@ impl Store {
                     updated_at: ts,
                 })
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let row = sqlx::query(
                     "SELECT l.from_user_id, fu.username, l.to_user_id, tu.username, l.status
                      FROM links l
@@ -736,8 +785,8 @@ impl Store {
     }
 
     pub async fn pending_links(&self, caller_id: &str) -> Result<Vec<LinkRecord>, StoreError> {
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let mut stmt = conn.prepare(
                     "SELECT l.req_id, l.from_user_id, fu.username, l.to_user_id, tu.username, l.status, l.updated_at
@@ -764,7 +813,7 @@ impl Store {
                 }
                 Ok(out)
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let rows = sqlx::query(
                     "SELECT l.req_id, l.from_user_id, fu.username, l.to_user_id, tu.username, l.status, l.updated_at
                      FROM links l
@@ -793,8 +842,8 @@ impl Store {
     }
 
     pub async fn list_contacts(&self, caller_id: &str) -> Result<Vec<UserRecord>, StoreError> {
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let mut stmt = conn.prepare(
                     "SELECT DISTINCT u.user_id, u.username, u.created_at
@@ -816,7 +865,7 @@ impl Store {
                 }
                 Ok(out)
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let rows = sqlx::query(
                     "SELECT DISTINCT u.user_id, u.username, u.created_at
                      FROM links l
@@ -845,8 +894,8 @@ impl Store {
         target_id_or_name: &str,
     ) -> Result<UserRecord, StoreError> {
         let key = target_id_or_name.trim();
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let target: Option<UserRecord> = conn
                     .query_row(
@@ -877,7 +926,7 @@ impl Store {
                 }
                 Ok(target)
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let row = sqlx::query(
                     "SELECT user_id, username, created_at FROM users WHERE user_id = $1 OR LOWER(username) = LOWER($1)",
                 )
@@ -918,34 +967,80 @@ impl Store {
         if text.is_empty() {
             return Err(StoreError::BadRequest("empty_message"));
         }
-        let target = self
-            .resolve_linked_target(&caller.user_id, target_id_or_name)
-            .await?;
+        let target_key = target_id_or_name.trim();
         let ts = now_unix();
 
-        let seq = match self {
-            Self::Sqlite(conn) => {
+        let (seq, to_id) = match &self.backend {
+            StoreBackend::Sqlite(_) => {
+                let target = self
+                    .resolve_linked_target(&caller.user_id, target_key)
+                    .await?;
+                let StoreBackend::Sqlite(conn) = &self.backend else {
+                    unreachable!()
+                };
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 conn.execute(
                     "INSERT INTO messages(from_user_id, to_user_id, content, delivered, created_at)
                      VALUES(?1, ?2, ?3, 0, ?4)",
                     params![caller.user_id, target.user_id, text, ts],
                 )?;
-                conn.last_insert_rowid()
+                (conn.last_insert_rowid(), target.user_id)
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
+                // Single round trip: resolve target, verify accepted link, and insert message.
                 let row = sqlx::query(
-                    "INSERT INTO messages(from_user_id, to_user_id, content, delivered, created_at)
-                     VALUES($1, $2, $3, 0, $4)
-                     RETURNING seq",
+                    "WITH target AS (
+                         SELECT user_id
+                         FROM users
+                         WHERE user_id = $2 OR LOWER(username) = LOWER($2)
+                         LIMIT 1
+                     ),
+                     linked AS (
+                         SELECT t.user_id
+                         FROM target t
+                         WHERE EXISTS (
+                             SELECT 1 FROM links l
+                             WHERE l.status = 'accepted'
+                               AND (
+                                   (l.from_user_id = $1 AND l.to_user_id = t.user_id)
+                                   OR (l.from_user_id = t.user_id AND l.to_user_id = $1)
+                               )
+                         )
+                     ),
+                     ins AS (
+                         INSERT INTO messages(from_user_id, to_user_id, content, delivered, created_at)
+                         SELECT $1, lk.user_id, $3, 0, $4
+                         FROM linked lk
+                         RETURNING seq, to_user_id
+                     )
+                     SELECT
+                         (SELECT COUNT(*)::bigint FROM target) AS target_found,
+                         (SELECT COUNT(*)::bigint FROM linked) AS is_linked,
+                         (SELECT seq FROM ins) AS seq,
+                         (SELECT to_user_id FROM ins) AS to_id",
                 )
                 .bind(&caller.user_id)
-                .bind(&target.user_id)
+                .bind(target_key)
                 .bind(text)
                 .bind(ts)
                 .fetch_one(pool)
                 .await?;
-                row.get::<i64, _>(0)
+
+                let target_found = row.get::<i64, _>(0);
+                let is_linked = row.get::<i64, _>(1);
+                if target_found == 0 {
+                    return Err(StoreError::NotFound("target_user_not_found"));
+                }
+                if is_linked == 0 {
+                    return Err(StoreError::Forbidden("users_not_linked"));
+                }
+                let seq = row
+                    .get::<Option<i64>, _>(2)
+                    .ok_or(StoreError::Db("message_insert_missing_seq".to_string()))?;
+                let to_id = row
+                    .get::<Option<String>, _>(3)
+                    .ok_or(StoreError::Db("message_insert_missing_target".to_string()))?;
+                (seq, to_id)
             }
         };
 
@@ -953,16 +1048,39 @@ impl Store {
             seq,
             from_id: caller.user_id.clone(),
             from_username: caller.username.clone(),
-            to_id: target.user_id,
+            to_id,
             text: text.to_string(),
             ts,
             delivered: false,
         })
     }
 
+    pub async fn mark_delivered_one(&self, to_user_id: &str, seq: i64) -> Result<usize, StoreError> {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
+                let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
+                let n = conn.execute(
+                    "UPDATE messages SET delivered = 1 WHERE to_user_id = ?1 AND seq = ?2 AND delivered = 0",
+                    params![to_user_id, seq],
+                )?;
+                Ok(n)
+            }
+            StoreBackend::Postgres(pool) => {
+                let res = sqlx::query(
+                    "UPDATE messages SET delivered = 1 WHERE to_user_id = $1 AND seq = $2 AND delivered = 0",
+                )
+                .bind(to_user_id)
+                .bind(seq)
+                .execute(pool)
+                .await?;
+                Ok(res.rows_affected() as usize)
+            }
+        }
+    }
+
     pub async fn mark_delivered(&self, to_user_id: &str, up_to_seq: i64) -> Result<usize, StoreError> {
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let n = conn.execute(
                     "UPDATE messages SET delivered = 1 WHERE to_user_id = ?1 AND seq <= ?2 AND delivered = 0",
@@ -970,7 +1088,7 @@ impl Store {
                 )?;
                 Ok(n)
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let res = sqlx::query(
                     "UPDATE messages SET delivered = 1 WHERE to_user_id = $1 AND seq <= $2 AND delivered = 0",
                 )
@@ -984,8 +1102,8 @@ impl Store {
     }
 
     pub async fn drain_pending_messages(&self, to_user_id: &str) -> Result<Vec<MessageRecord>, StoreError> {
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let mut conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let tx = conn.transaction()?;
                 let out = {
@@ -1022,7 +1140,7 @@ impl Store {
                 tx.commit()?;
                 Ok(out)
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let rows = sqlx::query(
                     "WITH drained AS (
                          UPDATE messages
@@ -1055,8 +1173,8 @@ impl Store {
     }
 
     pub async fn count_pending_messages(&self, to_user_id: &str) -> Result<i64, StoreError> {
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 conn.query_row(
                     "SELECT COUNT(*) FROM messages WHERE to_user_id = ?1 AND delivered = 0",
@@ -1065,7 +1183,7 @@ impl Store {
                 )
                 .map_err(StoreError::from)
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let row = sqlx::query(
                     "SELECT COUNT(*) FROM messages WHERE to_user_id = $1 AND delivered = 0",
                 )
@@ -1087,8 +1205,8 @@ impl Store {
         let peer = self.resolve_linked_target(caller_id, peer_id).await?;
         let clamped_limit = limit.clamp(1, 200);
 
-        match self {
-            Self::Sqlite(conn) => {
+        match &self.backend {
+            StoreBackend::Sqlite(conn) => {
                 let conn = conn.lock().map_err(|e| StoreError::Db(e.to_string()))?;
                 let mut stmt = conn.prepare(
                     "SELECT m.seq, m.from_user_id, u.username, m.to_user_id, m.content, m.created_at, m.delivered
@@ -1119,7 +1237,7 @@ impl Store {
                 }
                 Ok(out)
             }
-            Self::Postgres(pool) => {
+            StoreBackend::Postgres(pool) => {
                 let rows = sqlx::query(
                     "SELECT m.seq, m.from_user_id, u.username, m.to_user_id, m.content, m.created_at, m.delivered
                      FROM messages m
@@ -1227,6 +1345,16 @@ mod tests {
         // History preserves all seq
         let hist = store.list_history(&bot.user_id, &alice.user_id, 0, 50).await.unwrap();
         assert_eq!(hist.len(), 1);
+
+        // Auth cache invalidation on key rotation and delete
+        let (_u, rotated_key) = store.rotate_user_key(&alice.user_id).await.unwrap();
+        assert!(store.auth_by_key(&ak_a).await.unwrap().is_none());
+        assert_eq!(
+            store.auth_by_key(&rotated_key).await.unwrap().unwrap().user_id,
+            alice.user_id
+        );
+        assert!(store.delete_user(&alice.user_id).await.unwrap());
+        assert!(store.auth_by_key(&rotated_key).await.unwrap().is_none());
     }
 
     #[tokio::test]

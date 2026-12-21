@@ -418,7 +418,12 @@ async fn send_message(
 
     let ws_delivered = state.push_ws(&msg.to_id, &evt) > 0;
     if ws_delivered {
-        let _ = state.store.mark_delivered(&msg.to_id, msg.seq).await;
+        let store = state.store.clone();
+        let to_id = msg.to_id.clone();
+        let seq = msg.seq;
+        tokio::spawn(async move {
+            let _ = store.mark_delivered_one(&to_id, seq).await;
+        });
     }
 
     Ok((
@@ -565,7 +570,12 @@ async fn handle_ws(socket: WebSocket, state: AppState, user: UserRecord) {
                                 });
                                 let delivered = state.push_ws(&msg.to_id, &evt) > 0;
                                 if delivered {
-                                    let _ = state.store.mark_delivered(&msg.to_id, msg.seq).await;
+                                    let store = state.store.clone();
+                                    let to_id = msg.to_id.clone();
+                                    let seq = msg.seq;
+                                    tokio::spawn(async move {
+                                        let _ = store.mark_delivered_one(&to_id, seq).await;
+                                    });
                                 }
                                 let _ = tx.send(
                                     json!({"type": "ack", "seq": msg.seq, "to_id": msg.to_id})
